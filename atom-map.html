@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>codon · the atom map</title>
+<style>
+  :root { --paper:#FAFAF7; --ink:#1A1A18; --mid:#8A887F; --faint:#B0AEA4; --line:#E4E2DA; --card:#FFFFFF; --pos:#1E66C8; --neg:#C8501A; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--paper); color:var(--ink); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+         background-image:radial-gradient(#DDDBD2 1px, transparent 1px); background-size:24px 24px; }
+  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .page { max-width:1180px; margin:0 auto; padding:48px 32px 80px; }
+  h1 { font-size:26px; letter-spacing:-0.01em; font-weight:600; }
+  h1 .v { font-size:12px; color:var(--mid); font-family:ui-monospace,Menlo,monospace; font-weight:400; margin-left:10px; }
+  .sub { color:var(--mid); font-size:14px; margin-top:6px; max-width:760px; line-height:1.5; }
+  .sect { margin-top:44px; }
+  .sect > .tag { font-size:11px; letter-spacing:0.14em; color:var(--mid); font-family:ui-monospace,Menlo,monospace; margin-bottom:14px; }
+  .row { display:flex; gap:16px; flex-wrap:wrap; }
+  .atom { flex:1 1 240px; background:var(--card); border:1.5px solid var(--ink); border-radius:8px; padding:18px 18px 14px; box-shadow:3px 3px 0 rgba(26,26,24,0.08); position:relative; }
+  .atom .num { position:absolute; top:10px; right:14px; font-size:11px; color:var(--faint); font-family:ui-monospace,Menlo,monospace; }
+  .atom h2 { font-size:15px; font-family:ui-monospace,Menlo,monospace; font-weight:600; margin:12px 0 6px; }
+  .atom p { font-size:12.5px; line-height:1.5; color:#4A4840; }
+  .atom .iso { margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); font-size:11px; color:var(--mid); font-family:ui-monospace,Menlo,monospace; line-height:1.6; }
+  .rule { flex:1 1 300px; background:transparent; border:1.5px dashed var(--mid); border-radius:8px; padding:16px 18px; }
+  .rule h2 { font-size:14px; font-family:ui-monospace,Menlo,monospace; font-weight:600; margin-bottom:4px; }
+  .rule p { font-size:12.5px; line-height:1.5; color:#4A4840; }
+  .proof { flex:1 1 320px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .proof h3 { font-size:12.5px; font-weight:600; margin-bottom:2px; }
+  .proof .cap { font-size:11px; color:var(--mid); margin-bottom:8px; line-height:1.5; }
+  .proof svg { display:block; width:100%; }
+  .iso2 { display:flex; gap:0; border:1.5px solid var(--ink); border-radius:8px; overflow:hidden; background:var(--card); box-shadow:3px 3px 0 rgba(26,26,24,0.08); }
+  .iso2 > div { flex:1; padding:18px; min-width:0; }
+  .iso2 .divider { flex:none; width:1.5px; background:var(--ink); padding:0; }
+  .iso2 h3 { font-size:11px; letter-spacing:0.12em; color:var(--mid); font-family:ui-monospace,Menlo,monospace; margin-bottom:12px; }
+  pre { font-family:ui-monospace,Menlo,monospace; font-size:12.5px; line-height:1.75; }
+  pre .kw { color:#B3261E; font-weight:600; } pre .fn { color:#0550AE; } pre .st { color:#0A6E4E; } pre .nm { color:#8250DF; } pre .cm { color:var(--mid); font-style:italic; }
+  .mol { flex:1 1 170px; background:var(--card); border:1px solid var(--ink); border-radius:6px; padding:12px 14px; }
+  .mol .name { font-size:13px; font-weight:600; font-family:ui-monospace,Menlo,monospace; }
+  .mol .formula { font-size:11px; color:var(--mid); font-family:ui-monospace,Menlo,monospace; margin-top:6px; line-height:1.6; }
+  .foot { margin-top:56px; border-top:1px solid var(--line); padding-top:16px; font-size:11.5px; color:var(--mid); line-height:1.8; }
+  .foot b { color:var(--ink); font-weight:600; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>codon · the atom map<span class="v">v0.02</span></h1>
+  <div class="sub">Four atoms, two grammar rules. Everything else on the canvas is a molecule you can open.
+  The visual layer alone is Turing complete (Buck 1993: dataflow + a data-dependent switch); the text inside cells is the power ceiling (real Python).
+  λ-calculus wears the costume: value ↔ variable, cell ↔ abstraction, wire ↔ application — plus the two things every humane language re-added: a named conditional and names.</div>
+
+  <div class="sect">
+    <div class="tag">·· THE FOUR ATOMS</div>
+    <div class="row">
+
+      <div class="atom"><span class="num">01</span>
+        <svg width="84" height="44" viewBox="0 0 84 44">
+          <rect x="1" y="10" width="70" height="24" rx="5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="12" y="26" font-family="ui-monospace,Menlo,monospace" font-size="12" fill="#1A1A18">fan 42</text>
+          <circle cx="36" cy="40" r="3.5" fill="#1A1A18"/>
+        </svg>
+        <h2>value</h2>
+        <p>A literal in a box: <span class="mono">42</span>, <span class="mono">"hi"</span>, <span class="mono">[1,2,3]</span> — or another cell. A value on a feedback wire is a register: this is the state atom, always visible, never hidden.</p>
+        <div class="iso">λ variable · LISP quote/atom · Victor: “show the data”</div>
+      </div>
+
+      <div class="atom"><span class="num">02</span>
+        <svg width="84" height="44" viewBox="0 0 84 44">
+          <circle cx="30" cy="4" r="3.5" fill="none" stroke="#1A1A18" stroke-width="1.5"/>
+          <rect x="1" y="8" width="80" height="28" rx="5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="10" y="26" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#1A1A18">double x*2</text>
+          <circle cx="30" cy="40" r="3.5" fill="#1A1A18"/>
+        </svg>
+        <h2>cell</h2>
+        <p>The one container. Named, ports in at the top and out at the bottom, holding lines of typed text — expressions, real Python, or other cells. A function is a cell; so is a program.</p>
+        <div class="iso">λ abstraction · LISP lambda · biology: the membrane</div>
+      </div>
+
+      <div class="atom"><span class="num">03</span>
+        <svg width="84" height="44" viewBox="0 0 84 44">
+          <circle cx="14" cy="6" r="3.5" fill="#1A1A18"/>
+          <path d="M14 9 L14 18 L38 36 L62 36" fill="none" stroke="#1A1A18" stroke-width="1.5"/>
+          <path d="M62 30 v12" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="34" y="14" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#8A887F">msg ⌁</text>
+        </svg>
+        <h2>wire</h2>
+        <p>A message path, in three identical costumes: drawn ink, a named channel (<span class="mono">send/receive</span> — the ink-free wire), or a name typed in code. Events are just messages; time is a cell that sends them.</p>
+        <div class="iso">λ application · Kay: “the big idea is messaging”</div>
+      </div>
+
+      <div class="atom"><span class="num">04</span>
+        <svg width="84" height="44" viewBox="0 0 84 44">
+          <circle cx="14" cy="4" r="3.5" fill="#1A1A18"/>
+          <path d="M14 7 L14 16" stroke="#1A1A18" stroke-width="1.5"/>
+          <path d="M14 16 L30 28" stroke="#1A1A18" stroke-width="1.5"/>
+          <path d="M14 30 L14 40" stroke="#1A1A18" stroke-width="1.5" stroke-dasharray="2 3"/>
+          <circle cx="14" cy="16" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <circle cx="14" cy="30" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="34" y="26" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#1A1A18">t &gt; 72</text>
+        </svg>
+        <h2>gate</h2>
+        <p>A wire with an opinion: it passes only while its typed predicate is true. The only conditional — and the exact atom that promotes a wiring diagram to a programming language.</p>
+        <div class="iso">LISP cond · Buck’s switch/select · Shannon’s switch</div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="tag">·· TWO FREE RULES (grammar, not atoms)</div>
+    <div class="row">
+      <div class="rule">
+        <h2>name</h2>
+        <p>Any cell can be named. A name is a wire without ink — <span class="mono">fan1</span> typed inside code is a connection, exactly like Excel’s <span class="mono">A1</span>. A named cell may reference itself: recursion with no Y-combinator (McCarthy’s <span class="mono">label</span>).</p>
+      </div>
+      <div class="rule">
+        <h2>nest</h2>
+        <p>Cells contain cells. This is abstraction, the escape from the Deutsch limit, NAND2Tetris’s sealed chips, and the reason molecules stay honest — open one and find only atoms.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="tag">·· THREE PROOFS, DRAWN</div>
+    <div class="row">
+
+      <div class="proof">
+        <h3>Logic is wire topology</h3>
+        <div class="cap">Shannon 1937 — gates in series = AND, in parallel = OR; a torch inverts. All of Boolean logic before you write a single operator.</div>
+        <svg viewBox="0 0 300 110">
+          <text x="6" y="14" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">series → AND</text>
+          <path d="M20 26 v10 l12 9 M20 55 v10 l12 9 M20 84 v14" stroke="#1A1A18" stroke-width="1.5" fill="none"/>
+          <circle cx="20" cy="26" r="3.5" fill="#1A1A18"/>
+          <circle cx="20" cy="36" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <circle cx="20" cy="55" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <path d="M20 41 v14" stroke="#1A1A18" stroke-width="1.5" stroke-dasharray="2 3"/>
+          <path d="M20 70 v14" stroke="#1A1A18" stroke-width="1.5" stroke-dasharray="2 3"/>
+          <circle cx="20" cy="70" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="42" y="40" font-size="9" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">a</text>
+          <text x="42" y="68" font-size="9" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">b</text>
+          <text x="150" y="14" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">parallel → OR</text>
+          <circle cx="185" cy="26" r="3.5" fill="#1A1A18"/>
+          <path d="M185 30 v6 M165 36 h40 M165 36 v8 M205 36 v8" stroke="#1A1A18" stroke-width="1.5" fill="none"/>
+          <circle cx="165" cy="48" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <circle cx="205" cy="48" r="2.5" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <path d="M165 52 v14 l12 9 M205 52 v14 l12 9" stroke="#1A1A18" stroke-width="1.5" fill="none"/>
+          <path d="M165 80 v8 M205 80 v8 M165 88 h40 M185 88 v12" stroke="#1A1A18" stroke-width="1.5" stroke-dasharray="2 3" fill="none"/>
+          <text x="152" y="52" font-size="9" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">a</text>
+          <text x="212" y="52" font-size="9" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">b</text>
+        </svg>
+      </div>
+
+      <div class="proof">
+        <h3>A loop is a cycle through a gate</h3>
+        <div class="cap">Böhm–Jacopini 1966 — sequence + selection + iteration suffice. Iteration is literally a feedback wire that a gate eventually opens.</div>
+        <svg viewBox="0 0 300 110">
+          <rect x="88" y="16" width="92" height="22" rx="4" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="98" y="31" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">n  n - 1</text>
+          <circle cx="134" cy="42" r="3.5" fill="#1A1A18"/>
+          <path d="M134 45 v12" stroke="#1A1A18" stroke-width="1.5"/>
+          <circle cx="134" cy="61" r="2.8" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="146" y="66" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">n &gt; 0</text>
+          <path d="M134 64 v14 h-92 v-56 h40" stroke="#1A1A18" stroke-width="1.5" fill="none"/>
+          <path d="M78 20 l10 -4 v8 z" fill="#1A1A18"/>
+          <path d="M134 78 v18" stroke="#1A1A18" stroke-width="1.5" stroke-dasharray="2 3"/>
+          <text x="142" y="94" font-size="9.5" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">…done → 0</text>
+          <text x="196" y="31" font-size="9.5" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">while, drawn</text>
+        </svg>
+      </div>
+
+      <div class="proof">
+        <h3>A register is a value on a cycle</h3>
+        <div class="cap">State needs no new atom: a value cell fed by its own output remembers. Assignment becomes something you can point at.</div>
+        <svg viewBox="0 0 300 110">
+          <circle cx="120" cy="12" r="3.5" fill="none" stroke="#1A1A18" stroke-width="1.5"/>
+          <rect x="70" y="18" width="100" height="24" rx="4" fill="#FFF" stroke="#1A1A18" stroke-width="1.5"/>
+          <text x="82" y="34" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">count 7</text>
+          <circle cx="120" cy="46" r="3.5" fill="#1A1A18"/>
+          <path d="M120 49 v14 h72 v-52 h-52" stroke="#1A1A18" stroke-width="1.5" fill="none"/>
+          <path d="M148 7 l-10 -4 v8 z" fill="#1A1A18"/>
+          <text x="200" y="40" font-size="9.5" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">+1 each tick</text>
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="tag">·· THE ISOMORPHISM — same program, two costumes</div>
+    <div class="iso2">
+      <div>
+        <h3>ON THE CANVAS</h3>
+        <svg viewBox="0 0 440 190" style="width:100%;">
+          <rect x="20" y="10" width="110" height="26" rx="5" fill="#FFF" stroke="#1A1A18" stroke-width="1.2"/>
+          <text x="32" y="27" font-size="11.5" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">temp 65°</text>
+          <circle cx="60" cy="39" r="3.5" fill="#1A1A18"/>
+          <path d="M60 42 v14" stroke="#1A1A18" stroke-width="1.4"/>
+          <circle cx="60" cy="60" r="3" fill="#FFF" stroke="#1A1A18" stroke-width="1.4"/>
+          <text x="72" y="64" font-size="10.5" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">temp &gt; 72</text>
+          <path d="M60 63 v18" stroke="#1A1A18" stroke-width="1.4" stroke-dasharray="2 3"/>
+          <circle cx="60" cy="84" r="3.5" fill="none" stroke="#1A1A18" stroke-width="1.4"/>
+          <rect x="20" y="88" width="120" height="26" rx="5" fill="#FFF" stroke="#1A1A18" stroke-width="1.4"/>
+          <text x="32" y="105" font-size="11.5" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">fan "ON"</text>
+          <text x="20" y="150" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">value → gate → cell</text>
+          <text x="20" y="166" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">wire = the call · gate = the if</text>
+          <rect x="250" y="10" width="160" height="104" rx="5" fill="none" stroke="#B0AEA4" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <text x="262" y="30" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">nest: wrap it all —</text>
+          <text x="262" y="46" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">a cell named</text>
+          <text x="262" y="62" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#1A1A18">thermostat</text>
+          <text x="262" y="78" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">is a def you can</text>
+          <text x="262" y="94" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#8A887F">wire anywhere.</text>
+        </svg>
+      </div>
+      <div class="divider"></div>
+      <div>
+        <h3>AS PYTHON (CS-101, verbatim)</h3>
+<pre><span class="kw">def</span> <span class="fn">thermostat</span>(temp):
+    <span class="kw">if</span> temp &gt; <span class="nm">72</span>:        <span class="cm"># the gate</span>
+        <span class="kw">return</span> <span class="st">"ON"</span>     <span class="cm"># the fan cell</span>
+    <span class="kw">return</span> <span class="st">"OFF"</span>
+
+fan = thermostat(<span class="nm">65</span>)     <span class="cm"># the wire</span></pre>
+        <div style="margin-top:14px; font-size:11px; color:var(--mid); line-height:1.7;" class="mono">cell = def · wire = call · gate = if<br>name = variable · nest = module<br>cycle = while · named self-wire = recursion</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="tag">·· THE MOLECULE SHELF — open any of these and find only atoms</div>
+    <div class="row">
+      <div class="mol"><div class="name">button</div><div class="formula">= cell · fires on click</div></div>
+      <div class="mol"><div class="name">clock</div><div class="formula">= cell · fires on time</div></div>
+      <div class="mol"><div class="name">slider</div><div class="formula">= value · with a handle</div></div>
+      <div class="mol"><div class="name">say / display</div><div class="formula">= cell · shows its input</div></div>
+      <div class="mol"><div class="name">send ⌁ receive</div><div class="formula">= wire · named, no ink</div></div>
+      <div class="mol"><div class="name">and · or · not</div><div class="formula">= gates · series / parallel</div></div>
+      <div class="mol"><div class="name">while</div><div class="formula">= cycle · through a gate</div></div>
+      <div class="mol" style="border-width:1.5px;"><div class="name">neuron</div><div class="formula">= cell · <span style="color:var(--pos);">w₁</span>·x₁ + <span style="color:var(--neg);">w₂</span>·x₂ + b → tanh<br>weights ride the wires</div></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Lineage — <b>McCarthy 1960</b>: nine primitives, not two: keep <span class="mono">cond</span>, <span class="mono">quote</span>, <span class="mono">label</span> ·
+    <b>Böhm–Jacopini 1966</b>: sequence, selection, iteration suffice ·
+    <b>Shannon 1937</b>: logic is switch topology ·
+    <b>Buck 1993</b>: dataflow + switch/select = Turing complete ·
+    <b>Kay 1998</b>: “the big idea is messaging” ·
+    <b>Perlis #54</b>: beware the Turing tar-pit.
+    <br>Anti-lineage — Pd’s <span class="mono">[expr]</span> proves operators want to be text · Excel’s named refs prove wires want to be invisible at scale · Scratch’s 125 blocks prove palettes grow unless capability lives <i>inside</i> the atoms.
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>codon v0.02</title>
+<style>
+  :root{
+    --paper:#FAFAF7; --ink:#1A1A18; --mid:#8A887F; --faint:#B0AEA4; --line:#E4E2DA; --card:#FFF;
+    --pos:#1E66C8; --neg:#C8501A; --accent:#F4F3EE;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --radius:6px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{background:var(--paper);color:var(--ink);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden;}
+  @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+  @keyframes wireflow{to{stroke-dashoffset:-28;}}
+  @keyframes toastin{0%{transform:translateY(6px);opacity:0}100%{transform:translateY(0);opacity:1}}
+  @keyframes pulsering{0%{transform:scale(.35);opacity:.45}70%{transform:scale(1.5);opacity:0}100%{opacity:0}}
+  textarea:focus,input:focus{outline:none;}
+  ::selection{background:#E8E6DC;}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:2px;background:var(--ink);border-radius:2px;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:13px;height:13px;border-radius:50%;background:#FFF;border:1.5px solid var(--ink);cursor:grab;}
+
+  #app{display:flex;flex-direction:column;height:100vh;}
+  #topbar{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);background:#FCFCFA;flex:none;position:relative;z-index:30;}
+  #topbar .brand{display:flex;align-items:baseline;gap:9px;}
+  #topbar .brand b{font-size:16px;letter-spacing:-0.01em;font-weight:600;}
+  #topbar .brand .tag{font-size:11.5px;color:var(--mid);}
+  .vbadge{font-family:var(--mono);font-size:11px;border:1px solid var(--ink);border-radius:99px;padding:2px 9px;cursor:pointer;background:#FFF;user-select:none;}
+  .vbadge:hover{background:var(--accent);}
+  #vmenu{position:absolute;top:42px;left:96px;width:270px;background:#FFF;border:1.5px solid var(--ink);border-radius:8px;box-shadow:3px 3px 0 rgba(26,26,24,.12);padding:8px;display:none;font-size:12px;z-index:40;}
+  #vmenu.open{display:block;}
+  #vmenu .vrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:5px;cursor:pointer;font-family:var(--mono);}
+  #vmenu .vrow .vl{flex:none;}
+  #vmenu .vrow:hover{background:var(--accent);}
+  #vmenu .vrow .vnote{color:var(--mid);font-size:10px;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #vmenu hr{border:none;border-top:1px solid var(--line);margin:6px 4px;}
+  #vmenu .vbtns{display:flex;gap:6px;padding:4px;}
+  #vmenu .vbtns button{flex:1;font-size:10.5px;font-family:var(--mono);padding:5px 4px;border:1px solid var(--ink);background:#FFF;border-radius:5px;cursor:pointer;}
+  #vmenu .vbtns button:hover{background:var(--ink);color:#FAFAF7;}
+  .scenetabs{display:flex;gap:2px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#FFF;}
+  .scenetabs span{font-size:11.5px;padding:4px 12px;border-radius:5px;cursor:pointer;color:var(--mid);user-select:none;}
+  .scenetabs span.on{background:var(--ink);color:#FAFAF7;}
+  #topbar .right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+  .tbtn{font-size:12px;border:1.5px solid var(--ink);border-radius:99px;padding:4px 12px;background:#FFF;cursor:pointer;user-select:none;}
+  .tbtn:hover{background:var(--ink);color:#FAFAF7;}
+  #main{display:flex;flex:1;min-height:0;}
+
+  /* palette */
+  #pal{width:168px;flex:none;border-right:1px solid var(--line);background:#FCFCFA;padding:14px 12px;display:flex;flex-direction:column;gap:16px;overflow-y:auto;}
+  #pal .grp{display:flex;flex-direction:column;gap:5px;}
+  #pal .grp .h{font-size:10px;letter-spacing:.14em;color:var(--mid);font-family:var(--mono);margin-bottom:2px;}
+  .ptile{padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:#FFF;cursor:grab;font-size:12px;user-select:none;display:flex;align-items:center;gap:6px;}
+  .ptile:hover{border-color:var(--ink);}
+  .ptile.atom{border-color:var(--ink);border-width:1.5px;font-family:var(--mono);font-size:11.5px;}
+  .ptile.egg{border:1.5px solid var(--ink);font-family:var(--mono);font-size:11.5px;}
+  .ptile.egg:hover{background:var(--accent);}
+  .ptile .g{color:var(--mid);font-size:10px;margin-left:auto;font-family:var(--mono);}
+  #pal .hint{font-size:10px;color:var(--faint);line-height:1.5;}
+  #pal .foot{margin-top:auto;font-size:10px;color:var(--faint);line-height:1.6;}
+  #pal .foot code{font-family:var(--mono);}
+
+  /* canvas */
+  #canvasWrap{flex:1;position:relative;overflow:auto;}
+  #paper{position:relative;width:2200px;height:1500px;}
+  #grid{position:absolute;inset:0;pointer-events:none;}
+  #guides{position:absolute;inset:0;pointer-events:none;}
+  #wireSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+  .note{position:absolute;font-size:11px;color:var(--faint);font-family:var(--mono);pointer-events:none;white-space:pre;}
+
+  /* blocks */
+  .blk{position:absolute;background:var(--card);border:1px solid var(--ink);border-radius:var(--radius);box-shadow:2px 2px 0 rgba(26,26,24,.08);cursor:grab;user-select:none;}
+  .blk.heavy{border-width:1.5px;}
+  .blk.dragging{cursor:grabbing;box-shadow:4px 4px 0 rgba(26,26,24,.14);z-index:10;}
+  .face{display:flex;align-items:center;height:28px;padding:0 10px;font-family:var(--mono);font-size:12.5px;white-space:nowrap;overflow:hidden;gap:7px;}
+  .face .nm{font-weight:600;}
+  .face .bd{color:#3A3830;}
+  .face .lv{color:var(--mid);margin-left:auto;padding-left:6px;}
+  .face .glyph{color:var(--ink);font-size:11px;flex:none;}
+  .chev{position:absolute;left:-17px;top:6px;width:15px;height:16px;font-size:11px;color:var(--faint);cursor:pointer;text-align:center;line-height:16px;}
+  .chev:hover{color:var(--ink);}
+  .hbtns{position:absolute;top:-26px;right:0;display:flex;gap:4px;}
+  .hbtns span{width:19px;height:19px;border:1px solid var(--faint);border-radius:50%;background:#FFF;display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;}
+  .hbtns span:hover{border-color:var(--ink);}
+  .resz{position:absolute;right:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;}
+  .port{position:absolute;display:flex;flex-direction:column;align-items:center;cursor:crosshair;width:16px;}
+  .slrow{padding:2px 12px 8px;display:flex;align-items:center;}
+  .slrow input{flex:1;min-width:0;width:100%;cursor:grab;}
+  .codewrap{padding:0 8px 8px;display:flex;flex-direction:column;gap:0;}
+  .autobind{font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--faint);padding:2px 8px 0;border-left:2px solid var(--line);margin-left:2px;}
+  .autobind b{color:var(--mid);font-weight:500;}
+  .autobind .val{color:var(--mid);}
+  .codebox{border:1px solid var(--line);border-radius:5px;background:#F7F6F1;margin-top:5px;position:relative;overflow:hidden;}
+  .codebox textarea{display:block;width:100%;border:none;background:transparent;font-family:var(--mono);font-size:11.5px;line-height:1.65;padding:7px 9px;resize:none;white-space:pre;color:var(--ink);caret-color:var(--ink);}
+  .neurrows{padding:2px 12px 8px;font-family:var(--mono);font-size:11.5px;color:#3A3830;}
+  .neurrows .wrow{display:flex;align-items:center;gap:8px;line-height:1.9;}
+  .wnum{cursor:ns-resize;border-bottom:1px dashed var(--faint);font-weight:500;}
+  .wnum.pos{color:var(--pos);} .wnum.neg{color:var(--neg);}
+  .actbar{height:4px;border-radius:2px;background:var(--line);margin:6px 0 2px;position:relative;overflow:hidden;}
+  .actbar i{position:absolute;top:0;bottom:0;left:50%;background:var(--ink);}
+  .termbox{margin:0 8px 8px;border-radius:5px;background:#111110;color:#E8E6DC;font-family:var(--mono);font-size:11.5px;line-height:1.6;padding:9px;height:130px;display:flex;flex-direction:column;overflow:hidden;cursor:text;}
+  .termbox .tin{display:flex;gap:6px;align-items:center;}
+  .termbox input{flex:1;background:transparent;border:none;color:#E8E6DC;font-family:var(--mono);font-size:11.5px;}
+  .lightdot{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--ink);flex:none;}
+  .toast{position:absolute;background:var(--ink);color:#FAFAF7;font-size:12px;font-family:var(--mono);padding:5px 11px;border-radius:6px;box-shadow:2px 2px 0 rgba(26,26,24,.15);animation:toastin .18s ease-out;pointer-events:none;white-space:nowrap;z-index:20;}
+  .ghostin{position:absolute;z-index:15;}
+  .ghostin input{background:transparent;border:none;border-bottom:1px dashed var(--faint);font-family:var(--mono);font-size:13px;color:var(--ink);width:230px;padding:2px 0;}
+  .ghostin .gh{font-size:10px;color:var(--faint);margin-top:4px;font-family:var(--mono);}
+  .ghostin .ring{position:absolute;left:-14px;top:-8px;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--mid);animation:pulsering 3.2s ease-out infinite;pointer-events:none;}
+  .facein{border:none;background:transparent;font-family:var(--mono);font-size:12.5px;color:var(--ink);border-bottom:1px dashed var(--faint);padding:0;}
+
+  /* settings drawer */
+  #drawer{position:absolute;top:0;right:-292px;width:290px;height:100%;background:#FCFCFA;border-left:1.5px solid var(--ink);z-index:25;transition:right .18s ease;display:flex;flex-direction:column;overflow-y:auto;}
+  #drawer.open{right:0;}
+  #drawer .dh{display:flex;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;}
+  #drawer .dh span{margin-left:auto;cursor:pointer;color:var(--mid);font-size:14px;}
+  #drawer .dh span:hover{color:var(--ink);}
+  #drawer .sect{padding:13px 16px;border-bottom:1px solid var(--line);}
+  #drawer .sect .sh{font-size:10px;letter-spacing:.14em;color:var(--mid);font-family:var(--mono);margin-bottom:9px;}
+  .optrow{display:flex;gap:5px;flex-wrap:wrap;}
+  .opt{font-size:11px;font-family:var(--mono);border:1px solid var(--line);border-radius:5px;padding:4px 9px;cursor:pointer;background:#FFF;user-select:none;}
+  .opt:hover{border-color:var(--ink);}
+  .opt.on{background:var(--ink);color:#FAFAF7;border-color:var(--ink);}
+  .srow{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:11.5px;}
+  .srow label{width:86px;flex:none;color:#3A3830;}
+  .srow input[type=range]{flex:1;}
+  .srow .sv{font-family:var(--mono);font-size:10.5px;color:var(--mid);width:30px;text-align:right;}
+  .srow input[type=checkbox]{accent-color:var(--ink);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="brand"><b>codon</b><span class="tag">cells · wires · gates — everything else is a molecule</span></div>
+    <span class="vbadge" id="vbadge">v0.02 ▾</span>
+    <div id="vmenu"></div>
+    <div class="scenetabs" id="scenetabs"></div>
+    <div class="right">
+      <span style="font-size:11px;color:var(--faint);" id="hintline">click paper &amp; type · drag from a port to wire · ⇧drag free · ⌥drag duplicate</span>
+      <span class="tbtn" id="gearBtn">⚙ settings</span>
+    </div>
+  </div>
+  <div id="main">
+    <div id="pal"></div>
+    <div id="canvasWrap">
+      <div id="paper">
+        <div id="grid"></div>
+        <div id="guides"></div>
+        <svg id="wireSvg"></svg>
+        <div id="notes"></div>
+        <div id="blocks"></div>
+        <div id="overlay"></div>
+      </div>
+      <div id="drawer"></div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ============================================================
+   codon v0.02 — a minimal visual language prototype
+   atoms: value · cell · wire · gate   rules: name · nest
+   ============================================================ */
+/* ---------- state ---------- */
+const S = {
+  settings: { portStyle:'synapse', wireStyle:'subway', grid:24, snap:true, dots:true, radius:6, guides:false, guideW:11, minW:56, showVals:true },
+  scene: 'hello',
+  nodes: [], edges: [], notes: [],
+  versions: [],           // {label, note, data|link, kind}
+  expanded: {}, hover: null,
+  drag: null, pending: null, resize: null, pdrag: null, ghost: null, editingFace: null,
+};
+const $ = id => document.getElementById(id);
+const uid = () => 'n' + Math.random().toString(36).slice(2, 8);
+const G = () => S.settings.grid;
+const snap = v => S.settings.snap ? Math.round(v / G()) * G() : v;
+const snapUp = (v, u) => Math.ceil(v / u) * u;
+
+/* ---------- text measurement (ascii-grid alignment) ---------- */
+const _m = document.createElement('canvas').getContext('2d');
+function tw(s, w) { _m.font = (w || 400) + ' 12.5px ui-monospace, SF Mono, Menlo, Consolas, monospace'; return _m.measureText(s).width; }
+
+/* ---------- python-ish expression evaluation ---------- */
+const FNS = {
+  tanh: Math.tanh, exp: Math.exp, log: Math.log, sqrt: Math.sqrt, abs: Math.abs,
+  sin: Math.sin, cos: Math.cos, floor: Math.floor, ceil: Math.ceil, pow: Math.pow,
+  min: Math.min, max: Math.max, round: (x, d) => { const k = Math.pow(10, d || 0); return Math.round(x * k) / k; },
+  relu: x => Math.max(0, x), sigmoid: x => 1 / (1 + Math.exp(-x)), len: s => (s && s.length) || 0,
+};
+const KEYWORDS = new Set(['and','or','not','if','else','True','False','None','return','def','in','is','lambda','for','while', ...Object.keys(FNS)]);
+function pyToJs(e) {
+  let s = e;
+  // a if c else b  ->  (c ? a : b)   (single, non-nested)
+  const m = s.match(/^(.*?)\bif\b(.*?)\belse\b(.*)$/);
+  if (m) s = `((${m[2]}) ? (${m[1]}) : (${m[3]}))`;
+  s = s.replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null');
+  s = s.replace(/\band\b/g, '&&').replace(/\bor\b/g, '||').replace(/\bnot\s+/g, '!');
+  s = s.replace(/(^|[^*])\*\*([^*]|$)/g, (mm, a, b) => a + '**' + b); // ** works in js
+  s = s.replace(/·/g, '*');
+  return s;
+}
+function freeVars(expr) {
+  const out = []; const re = /[A-Za-z_][A-Za-z0-9_]*/g; let m;
+  while ((m = re.exec(expr))) { const t = m[0]; if (!KEYWORDS.has(t) && !out.includes(t)) out.push(t); }
+  return out;
+}
+function evalExpr(expr, scope) {
+  try {
+    const keys = Object.keys(scope).filter(k => /^[A-Za-z_][A-Za-z0-9_]*$/.test(k));
+    const f = new Function(...keys, ...Object.keys(FNS), `return (${pyToJs(expr)});`);
+    return f(...keys.map(k => scope[k]), ...Object.values(FNS));
+  } catch (e) { return undefined; }
+}
+// tiny straight-line interpreter: assignments + final return / last expression
+function evalBody(body, scope) {
+  const sc = { ...scope };
+  let result;
+  for (const raw of body.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const as = line.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*(.+)$/);
+    if (as) { sc[as[1]] = evalExpr(as[2], sc); result = sc[as[1]]; continue; }
+    const rt = line.match(/^return\s+(.+)$/);
+    if (rt) return evalExpr(rt[1], sc);
+    if (!/^(def|if|for|while|else|elif)\b/.test(line)) result = evalExpr(line, sc);
+  }
+  return result;
+}
+
+/* ---------- graph helpers ---------- */
+const nodeById = id => S.nodes.find(n => n.id === id);
+const nodesByName = () => { const m = {}; S.nodes.forEach(n => { if (n.name) m[sanitize(n.name)] = n; }); return m; };
+function sanitize(s) { const t = String(s).replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1'); return t || '_'; }
+const inEdges = id => S.edges.filter(e => e.t === id).sort((a, b) => a.tp - b.tp);
+const outEdges = id => S.edges.filter(e => e.f === id);
+
+// auto-bindings for code cells: wire in a cell named fan -> `fan = 42`; two fans -> fan1, fan2
+function bindingsOf(n) {
+  const es = inEdges(n.id);
+  const raw = es.map(e => { const src = nodeById(e.f); return { edge: e, base: sanitize((src && src.name) || 'x'), src } });
+  const counts = {};
+  raw.forEach(b => { counts[b.base] = (counts[b.base] || 0) + 1; });
+  const seen = {};
+  raw.forEach(b => { if (counts[b.base] > 1) { seen[b.base] = (seen[b.base] || 0) + 1; b.name = b.base + seen[b.base]; } else b.name = b.base; });
+  return raw;
+}
+
+/* ---------- live evaluation (excel semantics: recalc on change) ---------- */
+let _stack = new Set(), _memo = {};
+function resetEval() { _stack = new Set(); _memo = {}; }
+function valueOf(id) { return _val(id); }
+function _val(id) {
+  if (id in _memo) return _memo[id];
+  if (_stack.has(id)) return undefined; // true cycle: registers update on bang, not on recalc
+  const n = nodeById(id); if (!n) return undefined;
+  _stack.add(id);
+  // name = a wire with no ink: resolve free variables against named value/expr/neuron cells
+  const named = (wants) => {
+    const m = {}, nb = nodesByName();
+    (wants || Object.keys(nb)).forEach(k => { const nd = nb[k]; if (nd && nd.id !== id && (nd.kind === 'value' || nd.kind === 'expr' || nd.kind === 'neuron')) m[k] = _val(nd.id); });
+    return m;
+  };
+  let v;
+  switch (n.kind) {
+    case 'value': { const num = Number(n.val); v = String(n.val).trim() !== '' && !isNaN(num) ? num : n.val; break; }
+    case 'expr': {
+      const vars = freeVars(n.expr); const scope = named(vars);
+      inEdges(n.id).forEach((e, i) => { const vn = vars[e.tp] ?? vars[i]; const w = _val(e.f); if (vn && w !== undefined) scope[vn] = w; });
+      v = evalExpr(n.expr, scope); break;
+    }
+    case 'gate': {
+      const e = inEdges(n.id)[0]; const x = e ? _val(e.f) : undefined;
+      const scope = named(freeVars(n.pred)); scope.x = x;
+      const open = !!evalExpr(n.pred, scope);
+      n._open = open;
+      v = open ? x : undefined; break;
+    }
+    case 'code': {
+      const scope = named(freeVars(n.body || ''));
+      bindingsOf(n).forEach(b => { const w = _val(b.edge.f); if (w !== undefined) scope[b.name] = w; });
+      v = evalBody(n.body || '', scope); break;
+    }
+    case 'neuron': {
+      const es = inEdges(n.id); const xs = [0, 0];
+      es.forEach(e => { if (e.tp < 2) xs[e.tp] = Number(_val(e.f)) || 0; });
+      v = Math.tanh(n.w[0] * xs[0] + n.w[1] * xs[1] + n.b); break;
+    }
+    case 'display': case 'light': case 'say': { const e = inEdges(n.id)[0]; v = e ? _val(e.f) : undefined; break; }
+    case 'receive': { const sd = S.nodes.find(x => x.kind === 'send' && x.ch === n.ch); const e = sd && inEdges(sd.id)[0]; v = e ? _val(e.f) : undefined; break; }
+    default: v = undefined;
+  }
+  _stack.delete(id);
+  _memo[id] = v;
+  return v;
+}
+function fmt(v) {
+  if (v === undefined || v === null) return '…';
+  if (typeof v === 'number') { const r = Math.round(v * 1000) / 1000; return String(r); }
+  if (typeof v === 'boolean') return v ? 'True' : 'False';
+  return String(v);
+}
+
+/* ---------- bang: discrete events flowing down wires ---------- */
+function bang(id, depth) {
+  const d = depth || 0; if (d > 12) return;
+  outEdges(id).forEach(e => {
+    const t = nodeById(e.t); if (!t) return;
+    pulseEdge(e, d);
+    setTimeout(() => {
+      if (t.kind === 'say') toast(t, t.msg != null ? t.msg : fmt(valueOf(t.id)));
+      else if (t.kind === 'send') S.nodes.filter(x => x.kind === 'receive' && x.ch === t.ch).forEach(r => { flashBlock(r.id); bang(r.id, d + 1); });
+      else if (t.kind === 'value') { const src = inEdges(t.id).map(x => x.f).find(f => nodeById(f) && nodeById(f).kind !== 'button'); if (src) { t.val = fmt(valueOf(src)); renderLive(); } bang(t.id, d + 1); }
+      else if (t.kind === 'gate') { if (t._open !== false) bang(t.id, d + 1); }
+      else bang(t.id, d + 1);
+    }, 150 * (d + 1));
+  });
+}
+function toast(n, msg) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  el.style.left = (n.x + 10) + 'px'; el.style.top = (n.y - 40) + 'px';
+  $('overlay').appendChild(el);
+  setTimeout(() => el.remove(), 1900);
+}
+function flashBlock(id) { const el = document.querySelector(`[data-blk="${id}"]`); if (el) { el.style.background = 'var(--accent)'; setTimeout(() => el.style.background = '', 350); } }
+function pulseEdge(e, d) {
+  const key = e.f + '>' + e.t + ':' + e.tp;
+  setTimeout(() => {
+    const p = document.querySelector(`[data-edge="${key}"]`);
+    if (p) { p.setAttribute('stroke-dasharray', '7 7'); p.setAttribute('stroke-width', 3); p.style.animation = 'wireflow .4s linear infinite'; setTimeout(() => renderWires(), 700); }
+  }, 150 * d);
+}
+
+/* ---------- clocks ---------- */
+const _timers = {};
+function syncClocks() {
+  S.nodes.filter(n => n.kind === 'clock').forEach(n => {
+    if (n.on && !_timers[n.id]) _timers[n.id] = setInterval(() => { flashBlock(n.id); bang(n.id); }, n.ms || 1000);
+    if (!n.on && _timers[n.id]) { clearInterval(_timers[n.id]); delete _timers[n.id]; }
+  });
+  Object.keys(_timers).forEach(id => { if (!nodeById(id)) { clearInterval(_timers[id]); delete _timers[id]; } });
+}
+
+/* ---------- scenes ---------- */
+function sceneHello() {
+  return {
+    notes: [
+      { x: 26, y: 14, text: '↓ press · slide temp past 72 · edit anything' },
+      { x: 26, y: 336, text: 'the register: a value on a cycle.\n`count + 1` finds count BY NAME —\na wire with no ink.' },
+      { x: 624, y: 336, text: 'wire fan into the code cell →\nfan = 42 appears, live-linked.\nwire a second fan: fan1, fan2.' },
+      { x: 336, y: 14, text: 'the gate: the only conditional' },
+    ],
+    nodes: [
+      { id: 'btn1', kind: 'button', name: 'press', x: 24, y: 48 },
+      { id: 'say1', kind: 'say', name: 'say', msg: 'hello, world', x: 24, y: 168 },
+      { id: 'temp', kind: 'value', name: 'temp', val: '65', ui: 'slider', min: 0, max: 100, step: 1, unit: '°', x: 336, y: 48 },
+      { id: 'gate1', kind: 'gate', pred: 'temp > 72', x: 336, y: 168 },
+      { id: 'fan0', kind: 'say', name: 'fan', x: 336, y: 264 },
+      { id: 'a', kind: 'value', name: 'a', val: '0.42', ui: 'slider', min: 0, max: 1, step: 0.01, x: 648, y: 48 },
+      { id: 'b', kind: 'value', name: 'b', val: '0.13', ui: 'slider', min: 0, max: 1, step: 0.01, x: 840, y: 48 },
+      { id: 'add', kind: 'expr', name: 'add', expr: 'a + b', x: 648, y: 168 },
+      { id: 'disp1', kind: 'display', name: 'display', x: 648, y: 264 },
+      { id: 'tick', kind: 'button', name: 'tick', x: 24, y: 408 },
+      { id: 'inc', kind: 'expr', name: 'inc', expr: 'count + 1', x: 24, y: 504 },
+      { id: 'count', kind: 'value', name: 'count', val: '0', x: 24, y: 600 },
+      { id: 'fan1', kind: 'value', name: 'fan', val: '42', x: 624, y: 408 },
+      { id: 'spin', kind: 'code', name: 'spin', body: 'half = fan / 2\nreturn half', x: 624, y: 504 },
+      { id: 'disp2', kind: 'display', name: 'display', x: 624, y: 672 },
+      { id: 'btn2', kind: 'button', name: 'press', x: 1104, y: 48 },
+      { id: 'send1', kind: 'send', ch: 'ping', x: 1104, y: 168 },
+      { id: 'recv1', kind: 'receive', ch: 'ping', x: 1104, y: 288 },
+      { id: 'say2', kind: 'say', name: 'say', msg: 'got ping ⌁', x: 1104, y: 384 },
+      { id: 'term', kind: 'terminal', name: 'terminal', x: 1032, y: 528 },
+    ],
+    edges: [
+      { f: 'btn1', fp: 0, t: 'say1', tp: 0 },
+      { f: 'temp', fp: 0, t: 'gate1', tp: 0 },
+      { f: 'gate1', fp: 0, t: 'fan0', tp: 0 },
+      { f: 'a', fp: 0, t: 'add', tp: 0 },
+      { f: 'b', fp: 0, t: 'add', tp: 1 },
+      { f: 'add', fp: 0, t: 'disp1', tp: 0 },
+      { f: 'tick', fp: 0, t: 'inc', tp: 0 },
+      { f: 'inc', fp: 0, t: 'count', tp: 0 },
+      { f: 'fan1', fp: 0, t: 'spin', tp: 0 },
+      { f: 'spin', fp: 0, t: 'disp2', tp: 0 },
+      { f: 'btn2', fp: 0, t: 'send1', tp: 0 },
+      { f: 'recv1', fp: 0, t: 'say2', tp: 0 },
+    ],
+    expanded: { spin: true, term: false, temp: true, a: true, b: true },
+  };
+}
+function sceneNet() {
+  return {
+    notes: [
+      { x: 26, y: 14, text: 'a 2-2-1 net from the same four atoms.\nneuron = cell containing tanh(w·x + b) — open one.\nloss finds y BY NAME — no ink needed.' },
+      { x: 780, y: 14, text: 'wire thickness = |w| · blue + · orange −\n(drag a weight number vertically)' },
+    ],
+    nodes: [
+      { id: 'x1', kind: 'value', name: 'x1', val: '0.6', ui: 'slider', min: -1, max: 1, step: 0.01, x: 168, y: 72 },
+      { id: 'x2', kind: 'value', name: 'x2', val: '-0.2', ui: 'slider', min: -1, max: 1, step: 0.01, x: 528, y: 72 },
+      { id: 'h1', kind: 'neuron', name: 'h1', w: [1.6, -0.9], b: 0.2, x: 120, y: 264 },
+      { id: 'h2', kind: 'neuron', name: 'h2', w: [-1.2, 1.4], b: -0.1, x: 528, y: 264 },
+      { id: 'yout', kind: 'neuron', name: 'y', w: [1.1, 1.3], b: 0, x: 336, y: 528 },
+      { id: 'yd', kind: 'display', name: 'ŷ', x: 336, y: 792 },
+      { id: 'loss', kind: 'expr', name: 'loss', expr: '(y - 0.5) ** 2', x: 648, y: 792 },
+    ],
+    edges: [
+      { f: 'x1', fp: 0, t: 'h1', tp: 0 },
+      { f: 'x2', fp: 0, t: 'h1', tp: 1 },
+      { f: 'x1', fp: 0, t: 'h2', tp: 0 },
+      { f: 'x2', fp: 0, t: 'h2', tp: 1 },
+      { f: 'h1', fp: 0, t: 'yout', tp: 0 },
+      { f: 'h2', fp: 0, t: 'yout', tp: 1 },
+      { f: 'yout', fp: 0, t: 'yd', tp: 0 },
+    ],
+    expanded: { h1: true, h2: true, yout: true, x1: true, x2: true },
+    settings: { guides: true },
+  };
+}
+const SCENES = { hello: { label: 'playground', make: sceneHello }, net: { label: 'tiny net', make: sceneNet } };
+function loadScene(key) {
+  const sc = SCENES[key].make();
+  S.scene = key;
+  S.nodes = sc.nodes.filter((n, i, a) => a.findIndex(x => x.id === n.id) === i);
+  S.edges = sc.edges; S.notes = sc.notes; S.expanded = sc.expanded || {};
+  if (sc.settings) Object.assign(S.settings, sc.settings);
+  S.pending = S.drag = S.ghost = null;
+  render();
+}
+/* ---------- layout ---------- */
+function faceParts(n) {
+  // every collapsed cell is ONE aligned monospace line
+  switch (n.kind) {
+    case 'value': return { nm: n.name, bd: String(n.val) + (n.unit || '') };
+    case 'expr': return { nm: n.name, bd: n.expr, lv: true };
+    case 'gate': return { glyph: n._open === false ? '○' : '●', bd: n.pred };
+    case 'code': return { nm: n.name, bd: '·py', lv: true };
+    case 'neuron': return { nm: n.name, bd: 'tanh(w·x+b)', lv: true };
+    case 'button': return { nm: n.name || 'press' };
+    case 'clock': return { nm: 'every', bd: (n.ms / 1000) + 's', glyphR: n.on ? '⏸' : '▸' };
+    case 'say': return { nm: n.name || 'say', bd: n.msg != null ? '"' + n.msg + '"' : '', lv: n.msg == null };
+    case 'display': return { nm: n.name || 'display', lv: true };
+    case 'light': return { nm: n.name || 'light', light: true };
+    case 'send': return { nm: 'send', bd: n.ch };
+    case 'receive': return { nm: 'receive', bd: n.ch };
+    case 'terminal': return { nm: 'terminal', bd: '❯' };
+  }
+  return { nm: n.kind };
+}
+function portCounts(n) {
+  switch (n.kind) {
+    case 'value': return { i: inEdges(n.id).length ? 1 : 1, o: 1 };
+    case 'expr': return { i: Math.max(1, freeVars(n.expr).length), o: 1 };
+    case 'gate': return { i: 1, o: 1 };
+    case 'code': return { i: bindingsOf(n).length + 1, o: 1 };
+    case 'neuron': return { i: 2, o: 1 };
+    case 'button': case 'clock': case 'receive': return { i: 0, o: 1 };
+    case 'say': case 'display': case 'light': case 'send': return { i: 1, o: 0 };
+    case 'terminal': return { i: 0, o: 0 };
+  }
+  return { i: 1, o: 1 };
+}
+function dims(n) {
+  const ex = !!S.expanded[n.id];
+  const p = faceParts(n);
+  let w = 20; // face padding
+  if (p.glyph) w += 16;
+  if (p.nm) w += tw(p.nm, 600) + 7;
+  if (p.bd) w += tw(p.bd) + 7;
+  if (p.lv && S.settings.showVals) w += tw(fmt(n._live ?? '')) + 16;
+  if (p.light) w += 44;
+  if (p.glyphR) w += 18;
+  const pc = portCounts(n);
+  w = Math.max(w, 14 + Math.max(pc.i, pc.o) * 22, S.settings.minW);
+  if (n.kind === 'code' && ex) w = Math.max(w, 216);
+  if (n.kind === 'neuron' && ex) w = Math.max(w, 168);
+  if (n.kind === 'terminal' && ex) w = Math.max(w, 312);
+  if (n.kind === 'value' && n.ui === 'slider' && ex) w = Math.max(w, 144);
+  if (n.wOver) w = Math.max(w, n.wOver);
+  w = snapUp(w, G() / 2);
+  let h = 28;
+  if (ex) {
+    if (n.kind === 'value' && n.ui === 'slider') h += 26;
+    else if (n.kind === 'code') { const bl = bindingsOf(n).length; const cl = (n.body || '').split('\n').length; h += (bl ? bl * 19 + 4 : 0) + cl * 19 + 22; }
+    else if (n.kind === 'neuron') h += 3 * 22 + 14;
+    else if (n.kind === 'terminal') h += 138;
+  }
+  return { w, h };
+}
+function portPos(n) {
+  const d = dims(n); const pc = portCounts(n);
+  const xs = k => Array.from({ length: k }, (_, i) => Math.min(14 + i * 22, d.w - 10));
+  const ext = { synapse: { i: 13, o: 12 }, circle: { i: 5, o: 5 }, pd: { i: 0, o: 0 }, max: { i: 0, o: 0 } }[S.settings.portStyle];
+  return {
+    ins: xs(pc.i).map(x => ({ x: n.x + x, y: n.y - ext.i })),
+    outs: xs(pc.o).map(x => ({ x: n.x + x, y: n.y + d.h + ext.o })),
+    inXs: xs(pc.i), outXs: xs(pc.o), d,
+  };
+}
+
+/* ---------- ports (four dialects) ---------- */
+function portHtml(cx, isIn, style) {
+  const wrapTop = { synapse: -15, plug: -6, circle: -6, pd: 0, max: -1 };
+  const base = `left:${cx - 8}px;`;
+  if (style === 'pd') return `<span class="port" style="${base}${isIn ? 'top:0' : 'bottom:0'};"><span style="width:13px;height:4px;background:var(--ink);"></span></span>`;
+  if (style === 'max') return isIn
+    ? `<span class="port" style="${base}top:-1px;"><span style="width:12px;height:6px;border:1.5px solid var(--ink);border-top:none;border-radius:0 0 5px 5px;background:var(--paper);"></span></span>`
+    : `<span class="port" style="${base}bottom:-1px;"><span style="width:12px;height:6px;background:var(--ink);border-radius:5px 5px 0 0;"></span></span>`;
+  if (style === 'circle') return `<span class="port" style="${base}${isIn ? 'top:-6px' : 'bottom:-6px'};"><span style="width:11px;height:11px;border-radius:50%;background:${isIn ? '#FFF' : 'var(--ink)'};border:1.5px solid var(--ink);"></span></span>`;
+  return isIn // synapse (codon)
+    ? `<span class="port" style="${base}top:-15px;"><span style="width:12px;height:7px;border:1.5px solid var(--ink);border-top:none;border-radius:0 0 12px 12px;background:var(--paper);"></span><span style="width:1.5px;height:8px;background:var(--ink);"></span></span>`
+    : `<span class="port" style="${base}bottom:-16px;"><span style="width:1.5px;height:8px;background:var(--ink);"></span><span style="width:8px;height:8px;border-radius:50%;background:var(--ink);"></span></span>`;
+}
+
+/* ---------- wires ---------- */
+function wirePath(x1, y1, x2, y2, style) {
+  const dx = x2 - x1, dy = y2 - y1, adx = Math.abs(dx);
+  if (style === 'curved') return `M${x1},${y1} C${x1},${y1 + 55} ${x2},${y2 - 55} ${x2},${y2}`;
+  if (style === 'straight') return `M${x1},${y1} L${x2},${y2}`;
+  if (style === 'stepped') return `M${x1},${y1} L${x1},${(y1 + y2) / 2} L${x2},${(y1 + y2) / 2} L${x2},${y2}`;
+  // subway: vertical stubs, 45° turns
+  const s = 14, sx = Math.sign(dx) || 1;
+  if (adx < 2) return `M${x1},${y1} L${x2},${y2}`;
+  if (dy >= adx) { const v = (dy - adx) / 2; return `M${x1},${y1} L${x1},${y1 + v} L${x2},${y1 + v + adx} L${x2},${y2}`; }
+  if ((dy - 2 * s) / 2 >= 8) { const r = (dy - 2 * s) / 2, v = (dy - 2 * r) / 2; return `M${x1},${y1} L${x1},${y1 + v} L${x1 + sx * r},${y1 + v + r} L${x2 - sx * r},${y2 - v - r} L${x2},${y2 - v} L${x2},${y2}`; }
+  const lead = Math.max(dy * 0.4, 36);
+  return `M${x1},${y1} C${x1},${y1 + lead} ${x2},${y2 - lead} ${x2},${y2}`;
+}
+function edgeStyle(e) {
+  // neural weights ride the wires: thickness = |w| · blue + · orange −
+  const t = nodeById(e.t);
+  if (t && t.kind === 'neuron' && e.tp < 2) {
+    const w = t.w[e.tp];
+    return { stroke: w >= 0 ? 'var(--pos)' : 'var(--neg)', width: Math.min(6, 1 + Math.abs(w) * 1.8), op: 0.9 };
+  }
+  const f = nodeById(e.f);
+  if (f && f.kind === 'gate' && f._open === false) return { stroke: 'var(--faint)', width: 1.5, op: 0.5, dash: '4 5' };
+  return { stroke: 'var(--ink)', width: 1.5, op: 0.85 };
+}
+let _pp = {};
+function renderWires() {
+  _pp = {};
+  S.nodes.forEach(n => { _pp[n.id] = portPos(n); });
+  let svg = '';
+  S.edges.forEach(e => {
+    const a = _pp[e.f], b = _pp[e.t]; if (!a || !b) return;
+    const o = a.outs[Math.min(e.fp, a.outs.length - 1)], i = b.ins[Math.min(e.tp, b.ins.length - 1)];
+    if (!o || !i) return;
+    const st = edgeStyle(e);
+    const key = e.f + '>' + e.t + ':' + e.tp;
+    svg += `<path data-edge="${key}" d="${wirePath(o.x, o.y, i.x, i.y, S.settings.wireStyle)}" fill="none" stroke="${st.stroke}" stroke-width="${st.width}" opacity="${st.op}" ${st.dash ? `stroke-dasharray="${st.dash}"` : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  if (S.pending) svg += `<path d="M${S.pending.x1},${S.pending.y1} L${S.pending.mx},${S.pending.my}" fill="none" stroke="var(--mid)" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  $('wireSvg').innerHTML = svg;
+}
+
+/* ---------- live values without re-render ---------- */
+function renderLive() {
+  resetEval();
+  S.nodes.forEach(n => { n._live = valueOf(n.id); });
+  S.nodes.forEach(n => {
+    const el = document.querySelector(`[data-live="${n.id}"]`);
+    if (el) el.textContent = fmt(n._live);
+    if (n.kind === 'gate') { const g = document.querySelector(`[data-glyph="${n.id}"]`); if (g) g.textContent = n._open === false ? '○' : '●'; }
+    if (n.kind === 'light') { const d = document.querySelector(`[data-light="${n.id}"]`); if (d) { const v = Math.max(0, Math.min(1, Number(n._live) || 0)); d.style.background = `rgba(26,26,24,${v})`; } const pl = document.querySelector(`[data-lightpct="${n.id}"]`); if (pl) pl.textContent = Math.round((Number(n._live) || 0) * 100) + '%'; }
+    if (n.kind === 'neuron') { const bar = document.querySelector(`[data-act="${n.id}"]`); if (bar) { const v = Math.max(-1, Math.min(1, Number(n._live) || 0)); bar.style.left = v < 0 ? (50 + v * 50) + '%' : '50%'; bar.style.width = Math.abs(v) * 50 + '%'; bar.style.background = v >= 0 ? 'var(--pos)' : 'var(--neg)'; } }
+    if (n.kind === 'value') { const f = document.querySelector(`[data-vface="${n.id}"]`); if (f && document.activeElement !== f) f.textContent = String(n.val) + (n.unit || ''); }
+    const bb = document.querySelectorAll(`[data-bind-of="${n.id}"] .val`);
+    if (n.kind === 'code' && bb.length) { bindingsOf(n).forEach((b, i) => { if (bb[i]) bb[i].textContent = fmt(valueOf(b.edge.f)); }); }
+  });
+  renderWires(); // gate open/close + weight styling live on wires
+}
+
+/* ---------- block rendering ---------- */
+function blockHtml(n) {
+  const ex = !!S.expanded[n.id];
+  const d = dims(n); const pp = portPos(n);
+  const p = faceParts(n);
+  const heavy = n.kind === 'code' || n.kind === 'terminal' || n.kind === 'neuron';
+  const canEx = n.kind === 'code' || n.kind === 'terminal' || n.kind === 'neuron' || (n.kind === 'value' && n.ui === 'slider');
+  let inner = '';
+  // face
+  inner += `<div class="face" data-face="${n.id}">`;
+  if (p.glyph) inner += `<span class="glyph" data-glyph="${n.id}">${p.glyph}</span>`;
+  if (p.nm) inner += `<span class="nm" data-name="${n.id}">${esc(p.nm)}</span>`;
+  if (n.kind === 'value') inner += `<span class="bd" data-vface="${n.id}" contenteditable="true" spellcheck="false">${esc(String(n.val) + (n.unit || ''))}</span>`;
+  else if (n.kind === 'expr') inner += `<span class="bd" data-eface="${n.id}" contenteditable="true" spellcheck="false">${esc(n.expr)}</span>`;
+  else if (n.kind === 'gate') inner += `<span class="bd" data-gface="${n.id}" contenteditable="true" spellcheck="false">${esc(n.pred)}</span>`;
+  else if (p.bd) inner += `<span class="bd">${esc(p.bd)}</span>`;
+  if (p.light) inner += `<span class="lightdot" data-light="${n.id}"></span><span class="lv" data-lightpct="${n.id}"></span>`;
+  if (p.lv && S.settings.showVals) inner += `<span class="lv" data-live="${n.id}"></span>`;
+  if (p.glyphR) inner += `<span class="glyph" data-clock="${n.id}" style="margin-left:auto;cursor:pointer;">${p.glyphR}</span>`;
+  inner += `</div>`;
+  // bodies
+  if (ex && n.kind === 'value' && n.ui === 'slider')
+    inner += `<div class="slrow"><input type="range" data-slider="${n.id}" min="${n.min}" max="${n.max}" step="${n.step}" value="${parseFloat(n.val) || 0}"></div>`;
+  if (ex && n.kind === 'code') {
+    const binds = bindingsOf(n);
+    inner += `<div class="codewrap" data-bind-of="${n.id}">`;
+    if (binds.length) inner += `<div class="autobind">${binds.map(b => `<div><b>${b.name}</b> = <span class="val">${fmt(valueOf(b.edge.f))}</span>  <span style="opacity:.6">⟵ ${esc(b.src ? (b.src.name || b.src.kind) : '?')}</span></div>`).join('')}</div>`;
+    const lines = (n.body || '').split('\n').length;
+    inner += `<div class="codebox"><textarea data-code="${n.id}" rows="${lines}" spellcheck="false" wrap="off">${esc(n.body || '')}</textarea></div></div>`;
+  }
+  if (ex && n.kind === 'neuron') {
+    const nes = inEdges(n.id);
+    const srcName = i => { const e2 = nes.find(x => x.tp === i); const s2 = e2 && nodeById(e2.f); return s2 ? sanitize(s2.name || s2.kind) : 'x' + (i + 1); };
+    inner += `<div class="neurrows">`;
+    ['w1', 'w2', 'b'].forEach((lbl, i) => {
+      const v = i < 2 ? n.w[i] : n.b;
+      inner += `<div class="wrow"><span style="color:var(--mid);width:20px;">${lbl}</span><span class="wnum ${v >= 0 ? 'pos' : 'neg'}" data-wnum="${n.id}:${i}">${v.toFixed(2)}</span>${i < 2 ? `<span style="color:var(--faint);font-size:10px;">· ${srcName(i)}</span>` : ''}</div>`;
+    });
+    inner += `<div class="actbar"><i data-act="${n.id}"></i></div></div>`;
+  }
+  if (ex && n.kind === 'terminal') {
+    inner += `<div class="termbox" data-termbox="${n.id}">${(n.lines || ['codon 0.02 — the whole shell, no walls.', 'type \`help\`']).map(l => `<div>${esc(l)}</div>`).join('')}
+      <div class="tin"><span>❯</span><input data-term="${n.id}"></div></div>`;
+  }
+  // ports
+  let ports = '';
+  pp.inXs.forEach((cx, i) => { ports += portHtml(cx, true, S.settings.portStyle).replace('class="port"', `class="port" data-port="${n.id}:in:${i}"`); });
+  pp.outXs.forEach((cx, i) => { ports += portHtml(cx, false, S.settings.portStyle).replace('class="port"', `class="port" data-port="${n.id}:out:${i}"`); });
+  const chev = canEx ? `<span class="chev" data-chev="${n.id}">${ex ? '▾' : '▸'}</span>` : '';
+  const hb = `<div class="hbtns" style="display:none;" data-hbtns="${n.id}"><span data-del="${n.id}" title="remove">✕</span></div>`;
+  return `<div class="blk${heavy ? ' heavy' : ''}" data-blk="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${d.w}px;height:${d.h}px;">${chev}${hb}${inner}${ports}<span class="resz" data-resz="${n.id}"></span></div>`;
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+/* ---------- full render ---------- */
+function render() {
+  document.documentElement.style.setProperty('--radius', S.settings.radius + 'px');
+  $('grid').style.background = S.settings.dots ? `radial-gradient(#DDDBD2 1px, transparent 1px) 0 0 / ${G()}px ${G()}px` : 'none';
+  $('guides').style.background = S.settings.guides
+    ? `repeating-linear-gradient(to right, rgba(30,102,200,0.07) 0, rgba(30,102,200,0.07) 1.5px, transparent 1.5px, transparent ${S.settings.guideW * G()}px)` : 'none';
+  resetEval();
+  S.nodes.forEach(n => { n._live = valueOf(n.id); });
+  $('notes').innerHTML = S.notes.map(t => `<div class="note" style="left:${t.x}px;top:${t.y}px;">${esc(t.text)}</div>`).join('');
+  $('blocks').innerHTML = S.nodes.map(blockHtml).join('');
+  renderScenetabs(); renderPalette(); renderVmenu(); renderDrawer();
+  renderLive();
+  syncClocks();
+}
+function renderScenetabs() {
+  $('scenetabs').innerHTML = Object.entries(SCENES).map(([k, v]) => `<span class="${S.scene === k ? 'on' : ''}" data-scene="${k}">${v.label}</span>`).join('');
+}
+
+/* ---------- palette ---------- */
+const PALETTE = [
+  { grp: '1 · ATOMS', items: [
+    { label: 'value', g: '42', text: 'value 42', atom: 1 },
+    { label: 'cell', g: 'a+b', text: 'cell add a + b', atom: 1 },
+    { label: 'gate', g: 'x>0', text: 'gate x > 72', atom: 1 },
+    { label: 'wire', g: 'drag a port', atom: 1, inert: 1 },
+  ], hint: 'name = a wire with no ink · nest = cells in cells' },
+  { grp: '2 · MOLECULES', items: [
+    { label: 'button', text: 'button' }, { label: 'slider', text: 'slider t' },
+    { label: 'say', text: 'say hello, world' }, { label: 'clock', text: 'clock 1' },
+    { label: 'send ⌁', text: 'send ping' }, { label: 'receive ⌁', text: 'receive ping' },
+    { label: 'neuron', text: 'neuron n1' },
+  ], hint: 'made of atoms — nothing hidden' },
+  { grp: '3 · EGG', items: [
+    { label: 'code ·py', text: 'code f', egg: 1 }, { label: 'terminal ❯', text: 'terminal', egg: 1 },
+  ], hint: 'full power, one click. type real code.' },
+];
+function renderPalette() {
+  $('pal').innerHTML = PALETTE.map(g => `<div class="grp"><div class="h">${g.grp}</div>${g.items.map(it =>
+    `<div class="ptile${it.atom ? ' atom' : ''}${it.egg ? ' egg' : ''}" ${it.inert ? '' : `data-ptile="${esc(it.text)}"`}>${it.label}${it.g ? `<span class="g">${it.g}</span>` : ''}</div>`).join('')}
+    <div class="hint">${g.hint}</div></div>`).join('') +
+    `<div class="foot">click the paper and type:<br><code>value 42</code> · <code>double x*2</code> · <code>gate x>0</code><br><br>4 atoms · 2 rules · λ in a lab coat</div>`;
+}
+
+/* ---------- ghost input & text spawning ---------- */
+function spawnFromText(t, x, y) {
+  const wds = t.trim().split(/\s+/); if (!wds[0]) return;
+  const head = wds[0].toLowerCase();
+  const at = { x: snap(x), y: snap(y) };
+  const add = n => { const id = uid(); S.nodes.push({ id, ...n, ...at }); return id; };
+  if (head === 'value') add({ kind: 'value', name: wds[2] ? wds[1] : 'v' + (S.nodes.length % 9), val: wds[2] || wds[1] || '0' });
+  else if (head === 'slider') { const id = add({ kind: 'value', name: wds[1] || 't', val: '0.5', ui: 'slider', min: 0, max: 1, step: 0.01 }); S.expanded[id] = true; }
+  else if (head === 'gate') add({ kind: 'gate', pred: wds.slice(1).join(' ') || 'x > 0' });
+  else if (head === 'button') add({ kind: 'button', name: 'press' });
+  else if (head === 'clock') add({ kind: 'clock', ms: (parseFloat(wds[1]) || 1) * 1000, on: false });
+  else if (head === 'say') add({ kind: 'say', name: 'say', msg: wds.slice(1).join(' ') || 'hello, world' });
+  else if (head === 'display') add({ kind: 'display', name: 'display' });
+  else if (head === 'light') add({ kind: 'light', name: 'light' });
+  else if (head === 'send' || head === 'receive') add({ kind: head, ch: wds[1] || 'ping' });
+  else if (head === 'neuron') { const id = add({ kind: 'neuron', name: wds[1] || 'n', w: [1, -1], b: 0 }); S.expanded[id] = true; }
+  else if (head === 'terminal') { const id = add({ kind: 'terminal', name: 'terminal' }); S.expanded[id] = true; }
+  else if (head === 'code') { const id = add({ kind: 'code', name: wds[1] || 'f', body: 'return 0' }); S.expanded[id] = true; }
+  else if (head === 'cell' && wds.length > 2) add({ kind: 'expr', name: wds[1], expr: wds.slice(2).join(' ') });
+  else if (wds.length > 1) add({ kind: 'expr', name: wds[0], expr: wds.slice(1).join(' ') });
+  else add({ kind: 'value', name: 'v', val: wds[0] });
+  render();
+}
+
+/* ---------- versioning ---------- */
+function snapshot(label, note) {
+  S.versions.push({ kind: 'snap', label: label || ('snap ' + (S.versions.filter(v => v.kind === 'snap').length + 1)), note: note || new Date().toLocaleTimeString(), data: JSON.stringify({ scene: S.scene, nodes: S.nodes, edges: S.edges, notes: S.notes, expanded: S.expanded, settings: S.settings }) });
+  renderVmenu();
+}
+function restore(v) {
+  try { const d = JSON.parse(v.data); S.scene = d.scene; S.nodes = d.nodes; S.edges = d.edges; S.notes = d.notes || []; S.expanded = d.expanded || {}; Object.assign(S.settings, d.settings || {}); render(); } catch (e) { }
+}
+function exportJson() {
+  const blob = new Blob([JSON.stringify({ v: '0.02', scene: S.scene, nodes: S.nodes, edges: S.edges, notes: S.notes, expanded: S.expanded, settings: S.settings }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'codon-canvas.json'; a.click();
+}
+function importJson() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json';
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; f.text().then(t => { restore({ data: t }); }); };
+  inp.click();
+}
+function renderVmenu() {
+  const snaps = S.versions.filter(v => v.kind === 'snap');
+  $('vmenu').innerHTML = `
+    <div class="vrow" data-vopen="codon_v0.01.html"><span class="vl">v0.01</span><span class="vnote">first sketch — opens file</span></div>
+    <div class="vrow" style="background:var(--accent);font-weight:600;"><span class="vl">v0.02</span><span class="vnote">4 atoms · settings · net</span></div>
+    ${snaps.length ? '<hr>' + snaps.map((v, i) => `<div class="vrow" data-vsnap="${i}"><span class="vl">⎘ ${esc(v.label)}</span><span class="vnote">${esc(v.note)}</span></div>`).join('') : ''}
+    <hr><div class="vbtns"><button data-vact="snap">⎘ snapshot</button><button data-vact="export">↓ export</button><button data-vact="import">↑ import</button></div>`;
+}
+
+/* ---------- settings drawer ---------- */
+function renderDrawer() {
+  const st = S.settings;
+  const opts = (name, list) => `<div class="optrow">${list.map(o => `<span class="opt ${st[name] === o ? 'on' : ''}" data-set="${name}:${o}">${o}</span>`).join('')}</div>`;
+  $('drawer').innerHTML = `
+    <div class="dh">settings<span id="drawerX">✕</span></div>
+    <div class="sect"><div class="sh">PORT LANGUAGE</div>${opts('portStyle', ['synapse', 'pd', 'circle', 'max'])}</div>
+    <div class="sect"><div class="sh">WIRES</div>${opts('wireStyle', ['subway', 'curved', 'straight', 'stepped'])}</div>
+    <div class="sect"><div class="sh">GRID</div>
+      <div class="srow"><label>grid size</label><input type="range" min="16" max="32" step="2" value="${st.grid}" data-srange="grid"><span class="sv">${st.grid}</span></div>
+      <div class="srow"><label>snap to grid</label><input type="checkbox" ${st.snap ? 'checked' : ''} data-scheck="snap"></div>
+      <div class="srow"><label>show dots</label><input type="checkbox" ${st.dots ? 'checked' : ''} data-scheck="dots"></div>
+      <div class="srow"><label>column guides</label><input type="checkbox" ${st.guides ? 'checked' : ''} data-scheck="guides"></div>
+      <div class="srow"><label>column width</label><input type="range" min="6" max="18" step="1" value="${st.guideW}" data-srange="guideW"><span class="sv">${st.guideW}</span></div>
+    </div>
+    <div class="sect"><div class="sh">CELLS</div>
+      <div class="srow"><label>corner radius</label><input type="range" min="0" max="14" step="1" value="${st.radius}" data-srange="radius"><span class="sv">${st.radius}</span></div>
+      <div class="srow"><label>min width</label><input type="range" min="40" max="120" step="4" value="${st.minW}" data-srange="minW"><span class="sv">${st.minW}</span></div>
+      <div class="srow"><label>live values</label><input type="checkbox" ${st.showVals ? 'checked' : ''} data-scheck="showVals"></div>
+    </div>
+    <div class="sect" style="border-bottom:none;"><div class="sh">KERNEL</div>
+      <div style="font-size:11px;color:var(--mid);line-height:1.7;font-family:var(--mono);">value · cell · wire · gate<br>+ name (wire with no ink)<br>+ nest (cells in cells)<br><br>Buck 1993: dataflow + switch<br>= Turing complete.</div>
+    </div>`;
+}
+
+/* ---------- events (delegated) ---------- */
+const paper = $('paper'), wrap = $('canvasWrap');
+function paperXY(e) { const r = paper.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+document.addEventListener('mousedown', e => {
+  const t = e.target;
+  // topbar & menus
+  if (t.id === 'vbadge') { $('vmenu').classList.toggle('open'); return; }
+  if (!t.closest('#vmenu')) $('vmenu').classList.remove('open');
+  if (t.id === 'gearBtn') { $('drawer').classList.toggle('open'); return; }
+  if (t.id === 'drawerX') { $('drawer').classList.remove('open'); return; }
+  const sc = t.closest('[data-scene]'); if (sc) { snapshot('auto (' + SCENES[S.scene].label + ')', 'before scene switch'); loadScene(sc.dataset.scene); return; }
+  const vo = t.closest('[data-vopen]'); if (vo) { window.open(vo.dataset.vopen, '_blank'); return; }
+  const vs = t.closest('[data-vsnap]'); if (vs) { restore(S.versions.filter(v => v.kind === 'snap')[+vs.dataset.vsnap]); return; }
+  const va = t.closest('[data-vact]'); if (va) { const a = va.dataset.vact; if (a === 'snap') snapshot(); else if (a === 'export') exportJson(); else importJson(); return; }
+  const so = t.closest('[data-set]'); if (so) { const [k, v] = so.dataset.set.split(':'); S.settings[k] = v; render(); $('drawer').classList.add('open'); return; }
+  // palette drag
+  const pt = t.closest('[data-ptile]'); if (pt) { e.preventDefault(); S.pdrag = { text: pt.dataset.ptile, label: pt.textContent, cx: e.clientX, cy: e.clientY, moved: false }; return; }
+  // canvas interactions
+  const portEl = t.closest('[data-port]');
+  if (portEl) {
+    e.preventDefault(); e.stopPropagation();
+    const [id, dir, idx] = portEl.dataset.port.split(':');
+    const pp = _pp[id]; if (!pp) return;
+    if (dir === 'out') {
+      const o = pp.outs[+idx]; const m = paperXY(e);
+      S.pending = { f: id, fp: +idx, x1: o.x, y1: o.y, mx: m.x, my: m.y };
+    } else {
+      const old = S.edges.find(x => x.t === id && x.tp === +idx);
+      if (old) { const src = _pp[old.f]; if (src) { const m = paperXY(e); S.edges = S.edges.filter(x => x !== old); S.pending = { f: old.f, fp: old.fp, x1: src.outs[old.fp].x, y1: src.outs[old.fp].y, mx: m.x, my: m.y }; render(); } }
+    }
+    renderWires(); return;
+  }
+  const chev = t.closest('[data-chev]'); if (chev) { const id = chev.dataset.chev; S.expanded[id] = !S.expanded[id]; render(); return; }
+  const del = t.closest('[data-del]'); if (del) { const id = del.dataset.del; S.nodes = S.nodes.filter(n => n.id !== id); S.edges = S.edges.filter(x => x.f !== id && x.t !== id); render(); return; }
+  const rz = t.closest('[data-resz]'); if (rz) { e.preventDefault(); e.stopPropagation(); const n = nodeById(rz.dataset.resz); S.resize = { id: n.id, sw: dims(n).w, sx: e.clientX }; return; }
+  const wn = t.closest('[data-wnum]'); if (wn) { e.preventDefault(); const [id, i] = wn.dataset.wnum.split(':'); const n = nodeById(id); S.wdrag = { n, i: +i, sy: e.clientY, sv: +i < 2 ? n.w[+i] : n.b }; return; }
+  const ck = t.closest('[data-clock]'); if (ck) { const n = nodeById(ck.dataset.clock); n.on = !n.on; render(); return; }
+  const blk = t.closest('[data-blk]');
+  if (blk) {
+    if (t.closest('textarea,input,[contenteditable],.termbox')) return;
+    e.preventDefault();
+    const n = nodeById(blk.dataset.blk); if (!n) return;
+    S._moved = false;
+    if (e.altKey) {
+      const id = uid(); const copy = JSON.parse(JSON.stringify(n)); copy.id = id;
+      if (copy.name && /\d+$/.test(copy.name)) copy.name = copy.name.replace(/\d+$/, m => +m + 1);
+      S.nodes.push(copy); if (S.expanded[n.id]) S.expanded[id] = true; render();
+      S.drag = { id, dx: e.clientX - n.x, dy: e.clientY - n.y, kind: n.kind };
+    } else {
+      S.drag = { id: n.id, dx: e.clientX - n.x, dy: e.clientY - n.y, kind: n.kind };
+    }
+    blk.classList.add('dragging');
+    return;
+  }
+  if (t === paper || t.id === 'grid' || t.id === 'guides' || t.closest('#notes')) {
+    e.preventDefault();
+    const m = paperXY(e);
+    S.ghost = { x: m.x, y: m.y, v: '' };
+    renderGhost();
+  }
+});
+
+document.addEventListener('mousemove', e => {
+  if (S.drag) {
+    const n = nodeById(S.drag.id); if (!n) return;
+    let x = e.clientX - S.drag.dx, y = e.clientY - S.drag.dy;
+    if (Math.abs(x - n.x) + Math.abs(y - n.y) > 3) S._moved = true;
+    if (!e.shiftKey) { x = snap(x); y = snap(y); }
+    n.x = Math.max(0, x); n.y = Math.max(0, y);
+    const el = document.querySelector(`[data-blk="${n.id}"]`);
+    if (el) { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; }
+    renderWires();
+  } else if (S.resize) {
+    const n = nodeById(S.resize.id);
+    n.wOver = Math.max(48, S.resize.sw + e.clientX - S.resize.sx);
+    const el = document.querySelector(`[data-blk="${n.id}"]`);
+    if (el) el.style.width = dims(n).w + 'px';
+    renderWires();
+  } else if (S.pending) {
+    const m = paperXY(e); S.pending.mx = m.x; S.pending.my = m.y; renderWires();
+  } else if (S.pdrag) {
+    S.pdrag.cx = e.clientX; S.pdrag.cy = e.clientY; S.pdrag.moved = true; renderPdrag();
+  } else if (S.wdrag) {
+    const d = (S.wdrag.sy - e.clientY) * 0.02;
+    const v = Math.round((S.wdrag.sv + d) * 100) / 100;
+    if (S.wdrag.i < 2) S.wdrag.n.w[S.wdrag.i] = v; else S.wdrag.n.b = v;
+    const el = document.querySelector(`[data-wnum="${S.wdrag.n.id}:${S.wdrag.i}"]`);
+    if (el) { el.textContent = v.toFixed(2); el.className = 'wnum ' + (v >= 0 ? 'pos' : 'neg'); }
+    renderLive();
+  }
+});
+
+document.addEventListener('mouseup', e => {
+  if (S.drag) { const d = S.drag; S.drag = null; const el = document.querySelector(`[data-blk="${d.id}"]`); if (el) el.classList.remove('dragging'); if (!S._moved && d.kind === 'button') { flashBlock(d.id); bang(d.id); } render(); }
+  if (S.resize) { S.resize = null; render(); }
+  if (S.wdrag) { S.wdrag = null; render(); }
+  if (S.pending) {
+    const m = paperXY(e); let hit = null;
+    Object.entries(_pp).forEach(([id, pp]) => { pp.ins.forEach((pt, i) => { if (Math.hypot(pt.x - m.x, pt.y - m.y) < 20) hit = { t: id, tp: i }; }); });
+    if (!hit) { // allow dropping anywhere on a code cell = new binding port
+      const el = document.elementFromPoint(e.clientX, e.clientY); const bl = el && el.closest && el.closest('[data-blk]');
+      if (bl) { const n = nodeById(bl.dataset.blk); if (n && n.kind === 'code') hit = { t: n.id, tp: inEdges(n.id).length }; }
+    }
+    const pn = S.pending; S.pending = null;
+    if (hit && hit.t !== pn.f) {
+      S.edges = S.edges.filter(x => !(x.t === hit.t && x.tp === hit.tp && nodeById(hit.t).kind !== 'code'));
+      S.edges.push({ f: pn.f, fp: pn.fp, t: hit.t, tp: hit.tp });
+    }
+    render();
+  }
+  if (S.pdrag) {
+    const pd = S.pdrag; S.pdrag = null; renderPdrag();
+    const r = paper.getBoundingClientRect();
+    if (e.clientX > r.left && e.clientY > r.top) spawnFromText(pd.text, e.clientX - r.left, e.clientY - r.top);
+    else if (!pd.moved) spawnFromText(pd.text, 300, 700);
+  }
+});
+
+// hover buttons
+document.addEventListener('mouseover', e => {
+  const blk = e.target.closest && e.target.closest('[data-blk]');
+  document.querySelectorAll('[data-hbtns]').forEach(h => h.style.display = 'none');
+  if (blk && !S.drag && !S.pending) { const h = blk.querySelector('[data-hbtns]'); if (h) h.style.display = 'flex'; }
+});
+
+/* ---------- inline editing ---------- */
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.slider) { const n = nodeById(t.dataset.slider); n.val = t.value; renderLive(); const f = document.querySelector(`[data-vface="${n.id}"]`); if (f) f.textContent = String(n.val) + (n.unit || ''); }
+  else if (t.dataset.code) { const n = nodeById(t.dataset.code); n.body = t.value; t.rows = n.body.split('\n').length; renderLive(); }
+  else if (t.dataset.vface !== undefined && t.dataset.vface) { const n = nodeById(t.dataset.vface); n.val = t.textContent.replace(n.unit || ' ', '').trim(); renderLive(); }
+  else if (t.dataset.eface) { const n = nodeById(t.dataset.eface); n.expr = t.textContent; renderLive(); }
+  else if (t.dataset.gface) { const n = nodeById(t.dataset.gface); n.pred = t.textContent; renderLive(); }
+  else if (t.dataset.srange) { S.settings[t.dataset.srange] = +t.value; const sv = t.parentElement.querySelector('.sv'); if (sv) sv.textContent = t.value; render(); $('drawer').classList.add('open'); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.scheck) { S.settings[t.dataset.scheck] = t.checked; render(); $('drawer').classList.add('open'); }
+});
+document.addEventListener('blur', e => {
+  const t = e.target;
+  if (t.dataset && (t.dataset.vface || t.dataset.eface || t.dataset.gface)) render();
+}, true);
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if ((t.dataset && (t.dataset.vface || t.dataset.eface || t.dataset.gface)) && e.key === 'Enter') { e.preventDefault(); t.blur(); }
+  if (t.dataset && t.dataset.term && e.key === 'Enter') {
+    const n = nodeById(t.dataset.term); const v = t.value.trim();
+    const resp = v === 'help' ? 'atoms · molecules · code — same graph. try `ls` or `atoms`'
+      : v === 'ls' ? 'spin.py  net.py  canvas.json'
+      : v === 'atoms' ? 'value · cell · wire · gate  (+name +nest)'
+      : v ? `sh: ${v} — full shell in the real build. nothing is off-limits.` : null;
+    n.lines = [...(n.lines || ['codon 0.02 — the whole shell, no walls.', 'type `help`']), '❯ ' + v, ...(resp ? [resp] : [])].slice(-6);
+    render();
+    setTimeout(() => { const ni = document.querySelector(`[data-term="${n.id}"]`); if (ni) ni.focus(); }, 0);
+  }
+  if (S.ghost && e.key === 'Escape') { S.ghost = null; renderGhost(); }
+});
+
+/* ---------- ghost + palette drag rendering ---------- */
+function renderGhost() {
+  const ov = $('overlay');
+  const ex = ov.querySelector('.ghostin'); if (ex) ex.remove();
+  if (!S.ghost) return;
+  const el = document.createElement('div');
+  el.className = 'ghostin'; el.style.left = S.ghost.x + 'px'; el.style.top = S.ghost.y + 'px';
+  el.innerHTML = `<span class="ring"></span><input spellcheck="false" placeholder=""><div class="gh">Enter = cell · try: value 42 · double x*2 · gate x>0</div>`;
+  ov.appendChild(el);
+  const inp = el.querySelector('input');
+  inp.focus();
+  inp.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' && inp.value.trim()) { const g = S.ghost; S.ghost = null; renderGhost(); spawnFromText(inp.value, g.x, g.y); }
+    if (ev.key === 'Escape') { S.ghost = null; renderGhost(); }
+  });
+  inp.addEventListener('blur', () => setTimeout(() => { if (S.ghost) { S.ghost = null; renderGhost(); } }, 150));
+}
+function renderPdrag() {
+  let el = document.getElementById('pdragEl');
+  if (!S.pdrag) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'pdragEl'; el.style.cssText = 'position:fixed;padding:5px 10px;border:1px solid var(--ink);border-radius:6px;background:#FFF;font-size:12px;pointer-events:none;box-shadow:2px 2px 0 rgba(26,26,24,.1);z-index:99;'; document.body.appendChild(el); }
+  el.textContent = S.pdrag.label; el.style.left = (S.pdrag.cx + 8) + 'px'; el.style.top = (S.pdrag.cy + 8) + 'px';
+}
+
+/* ---------- boot ---------- */
+loadScene('hello');
+</script>
+</body>
+</html>
