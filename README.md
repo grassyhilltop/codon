@@ -1,37 +1,267 @@
 # codon
 
-A minimal visual programming language for CS beginners.
-**4 atoms — value · cell · wire · gate — plus 2 grammar rules: name (a wire with no ink) and nest (cells in cells).**
-Everything else on the canvas is a molecule you can open. Text inside cells is the power ceiling (real Python); the canvas is the cognitive-load reducer, not the language.
+**A visual programming language with three atoms, and a slider that turns it back into Python.**
 
-## Files
+Open it: **[grassyhilltop.github.io/codon](https://grassyhilltop.github.io/codon/)** · no install, works from a double-clicked file
 
-| File | What it is |
+---
+
+Most visual languages ask you to believe that the picture is the program. codon makes the
+opposite argument: the picture and the program are the *same object*, and you should be able to
+watch one become the other. Drag the slider at the top of the page and the drawing tightens,
+column by column, into the plain Python it always was.
+
+![the isomorphism slider](docs/media/morph.gif)
+
+That is a two-layer neural network on the left and this on the right, with nothing added or
+removed in between:
+
+```python
+dose = 0.5
+m1 = 2.6
+c1 = -0.1
+h1 = relu(m1 * dose + c1)      # a wire IS the substitution of an argument
+m2 = -2.6
+c2 = 2.5
+h2 = relu(m2 * dose + c2)
+w3 = 0.9
+w4 = 0.9
+c3 = 0.1
+y = w3 * h1 + w4 * h2 + c3
+loss = (y - target) ** 2
+```
+
+Each column is a file. At the right-hand end of the slider each column has grown a tab, because
+that is what a column always was.
+
+---
+
+## The spec, in one picture
+
+![the three atoms](docs/media/atoms.svg)
+
+### The three atoms
+
+**1. CELL.** A named box holding one line. That line can be a literal (`42`), an expression
+(`relu(m * x + c)`), or a page of real Python. Arguments ride the cell's top border as small
+boxes, each with its own input port directly above it, ordered left to right. It is a `def`
+line, drawn.
+
+**2. WIRE.** A path from one cell's output to one of another cell's argument boxes. A wire is
+not a suggestion of dataflow; it is literally the substitution of that argument by the source
+cell's name. Wire `dose` into `h1`'s `x` and the Python reads `relu(m1 * dose + c1)`.
+
+**3. GATE.** A wire with an opinion: a switch, drawn the way a schematic draws one, with two
+terminals, a blade, and a dashed control link out to the condition that throws it. Closed, it is
+one continuous conductor. This is the only conditional in the language.
+
+### The two rules, which cost no atoms
+
+**NAME.** A name is a wire with no ink. A cell reaches another by writing its name, so a graph
+with ten thousand references is not a graph with ten thousand drawn lines. A named cell may name
+itself, which gives you recursion without a Y combinator.
+
+**NEST.** Cells hold cells. This is the escape hatch from the Deutsch limit ("you can't have
+more than 50 visual primitives on the screen at once") and the only reason any of this survives
+past one screenful.
+
+### What is deliberately *not* an atom
+
+**A value is not an atom. A value is a cell that has finished computing.** v0.02 had four atoms
+because `value` felt primitive. It isn't: a literal is just a cell whose one line happens to
+contain no free variables, and collapsing it into `cell` removed a concept without removing any
+power. Three atoms is the current floor.
+
+**A neuron is not an atom either.** It is a cell whose one line happens to be
+`relu(m * x + c)`. If a neuron needed its own block, the kernel would be lying about what a
+neural network is. Everything else you would expect (button, clock, slider, display,
+send/receive, register) is a *molecule*: a cell in a costume, openable to show it was only ever
+cells.
+
+---
+
+## The five design decisions that matter
+
+### 1. Operators are typed, not wired
+
+Pure Data makes `+` a box, so a one-line formula becomes a wire-tree and a real patch becomes the
+thing its own community calls spaghetti. Pd's answer was to add `[expr]`, a box you type an
+expression into. Excel never made the mistake and reached hundreds of millions of users. Factorio
+needs exactly three combinator types forever, because each one holds a whole expression.
+
+So in codon, a cell's face is a line of text. `a + b` is typed. You wire *cells*, not arithmetic.
+
+### 2. Colour is a scarce resource, so sign is a glyph
+
+Half of any real mechanism is suppression, and a notation that cannot draw inhibition is drawing
+half a system. Biology (SBGN) uses a bar-head, ladder logic uses a normally-closed contact,
+digital logic uses an inversion bubble, Petri nets use an inhibitor arc. They are all the same
+idea, and none of them is colour.
+
+codon puts the minus sign **on the wire**, as a glyph, selectable in settings between all four
+traditions. The consequence is the good part: the cell's own line never has to say `not`.
+
+![a gene network](docs/media/gene.png)
+
+```python
+IPTG = True
+lacI = not IPTG      # the "not" is the bar-head on the wire, not text in the cell
+lacZ = not lacI
+```
+
+That frees colour to carry exactly one meaning, everywhere in the language: **this is live right
+now.** Which brings us to:
+
+### 3. Events are dots that travel
+
+A button press is one bit. So it is drawn as one dot, moving down the wire at a speed you can
+follow, lighting the wire as it goes and the cell when it lands. Pd taught a generation what a
+"bang" is; this is a bang you can point at.
+
+![a bang travelling the wire](docs/media/bang.gif)
+
+### 4. A conditional should look like a switch
+
+Shannon's 1937 thesis showed that all of Boolean logic falls out of switches in series and
+parallel, and it is still the cleanest way to explain conditionality to someone who has never
+programmed. So the gate is a switch: two terminals, a swinging blade, and a dashed control link
+reaching out to the condition that operates it. You can also just click it and throw it by hand.
+
+![the gate opening and closing](docs/media/gate.gif)
+
+### 5. Hover anything and everything it touches lights up
+
+Excel's real superpower is that a spreadsheet with 10,000 dependencies does not look like
+spaghetti, because the wires are invisible until you ask. codon borrows the ask: hover a name and
+every place it lives (the cell that owns it, every argument box bound to it, every occurrence in
+every line of code, every wire carrying it) lights up at once.
+
+![brushing](docs/media/brush.gif)
+
+---
+
+## Does it hold at scale?
+
+Here is Karpathy's microGPT, whole, in one screen. Eight cells, five columns, about 250 lines of
+CS-101 Python. The column is the file, the cell is the block, the cell's face is its `def` line,
+and every cell scrolls. Press run and the executing cell lights up while a bar walks the line
+inside it that is currently running.
+
+![microGPT at a glance](docs/media/microgpt.png)
+
+Drag the slider and this becomes five `.py` tabs.
+
+---
+
+## Where the design came from
+
+The kernel is not a guess; it is the narrow band that every independently designed humane minimum
+lands in.
+
+| System | Core concepts | Count |
+|---|---|---|
+| McCarthy's LISP (1960) | atom, eq, car, cdr, cons, cond, quote, lambda, label | 9 |
+| λ-calculus, as actually used | variable, abstraction, application, + names | 3+1 |
+| Böhm–Jacopini (1966) | sequence, selection, iteration | 3 |
+| Smalltalk | objects, messages, classes, instances, methods | ~5 |
+| Boolean dataflow (Buck 1993) | fixed-rate actors, SWITCH, SELECT, arithmetic, compare | ~5 |
+| **codon** | **cell, wire, gate, + name, + nest** | **3+2** |
+
+Universality itself is cheap: SKI needs two combinators, Iota needs one, Rule 110 needs an 8-row
+lookup table. Perlis named the failure mode in 1982: *"Beware of the Turing tar-pit in which
+everything is possible but nothing of interest is easy."* Optimising for atom count lands you at
+one atom and at unusable. The objective is the smallest set that is still humane.
+
+The one result that decides codon's shape is **Buck and Lee (Berkeley, 1993)**: synchronous
+dataflow, boxes and wires with fixed token rates, is deliberately *not* Turing complete. Add one
+data-dependent routing actor, a switch steered by a boolean, and the graph becomes Turing
+complete. So the entire distance between "a wiring diagram" and "a programming language" is the
+gate, and that is why the gate is an atom while a neuron is not.
+
+The full research write-up, with the ten hard-won lessons that shaped the interaction design
+(operators must be typeable, evaluation order must be impossible to get wrong, loops are where
+pure visual dataflow dies, layout is semantics), is in
+**[docs/research-report.md](docs/research-report.md)**.
+
+The visual grammar owes its discipline to a second survey, of how other fields draw dynamic
+systems: SBGN's typed influence arrows, ladder logic's live-highlighted rungs, ISA-101's rule
+that colour is reserved entirely for abnormal conditions, and Beck's decision to sacrifice one
+dimension globally and never make an exception.
+
+---
+
+## Using it
+
+Click empty paper and type. Everything on the canvas is typeable on a keyboard; there are no
+glyphs you cannot produce yourself.
+
+```
+fan 42                            a cell holding a literal
+h1(x, m1, c1) relu(m1 * x + c1)   a cell with three arguments
+gate x > 0                        a switch
+slider t 0.5                      a literal with a handle
+button                            a source you fire by hand
+```
+
+| | |
 |---|---|
-| `REPORT.md` | Research report: theory, lessons learned the hard way, existence proofs, the recommended atom set |
-| `atom-map.html` | One-page visual of the kernel: 4 atoms, 2 rules, 3 drawn proofs, the Python isomorphism |
-| `codon_v0.01.html` | First sketch (Bloctopus standalone) — kept for the version menu |
-| `codon_v0.02.html` | Current prototype — open in any browser |
-| `research/sources.md` | Full annotated URL list behind the report |
-| `first prototype/` | Original design-session files (untouched) |
+| drag a port | draw a wire |
+| drag one cell onto another | the axon plugs into the socket and connects |
+| click a wire | select it, then delete it or flip it to inhibit |
+| double-click a name | rename it |
+| click any value | edit it in place |
+| `1` `2` `3` | jump the isomorphism slider |
+| `-` `=` `0` | zoom the canvas |
+| shift-drag / option-drag | ignore the grid / duplicate |
 
-## v0.02 in one minute
+**Running Python.** A small interpreter ships inside the page and covers CS-101 Python
+(assignment, `if`/`elif`/`else`, `for`, `while`, `def`, lists, `print`) with no network and no
+install, so a double-clicked file works on a plane. Switch the engine to `real` in settings and it
+fetches CPython through Pyodide once, then runs the same cells for real.
 
-Open `codon_v0.02.html`. Two scenes:
+**Type-to-code.** Type an intent in plain English (`random number from 1 to 10`, `fizzbuzz`,
+`count down from 10`) and you get a working cell, not a stub.
 
-- **playground** — buttons/says (events as messages), a live gate (`temp > 72`), an expr cell you type `a + b` into (operators are text, never boxes), a register built from a value on a cycle (`count + 1` finds `count` **by name** — no drawn wire), and a code·py cell that auto-binds wired-in cells as live local variables (`fan = 42`; a second fan becomes `fan1`, `fan2`).
-- **tiny net** — a 2-2-1 network where a neuron is just a cell containing `tanh(w·x + b)`; weights ride the wires (thickness = |w|, blue +, orange −, TensorFlow-Playground convention); drag a weight number vertically; loss finds `y` by name.
+**Deep links.** Any view is a URL:
+[`?scene=net&morph=1`](https://grassyhilltop.github.io/codon/?scene=net&morph=1) ·
+[`?scene=gene&neg=nc`](https://grassyhilltop.github.io/codon/?scene=gene&neg=nc) ·
+[`?scene=gpt&zoom=0.55`](https://grassyhilltop.github.io/codon/?scene=gpt&zoom=0.55)
 
-⚙ settings: port language (synapse/pd/circle/max), wire style (subway/curved/straight/stepped), grid size + snap + column guides, corner radius, min cell width, live values.
-Version badge → snapshots, JSON export/import, and v0.01.
+---
 
-## Versioning convention
+## Where it is used
 
-One file per design version (`codon_v0.0N.html`), never overwritten — plus git history. Canvas states export as JSON from the version menu.
+codon is the notation behind **[Tiny AI](https://github.com/grassyhilltop/tiny-ai)**
+([live](https://grassyhilltop.github.io/tiny-ai/)), a build-it-from-scratch neural network course.
+Lab 1 draws its network in codon, brushed together with the rotary knobs, the equation, the
+Python, and a LEGO black box in 3D whose bricks are the same four neurons and seven weights.
+Hover a weight anywhere and it lights up in all five places at once.
 
-## Next (v0.03 candidates)
+codon does not need that course to be worth reading, and the course does not need codon to work.
+They just happen to make the same argument from two directions.
 
-- Nesting UI (double-click a cell to enter it; molecules openable to their atoms in place)
-- micrograd-style backprop pass in real CS-101 Python inside the neuron cells, gradients shown on the same wires
-- Canvas → straight-line Python export (the isomorphism made executable)
-- A clock-driven training loop drawn as a cycle through a gate
+---
+
+## Versions
+
+| | |
+|---|---|
+| [v0.03](https://grassyhilltop.github.io/codon/) | three atoms, arguments on the border, circuit-standard gate, inhibition glyphs, isomorphism slider, microGPT |
+| [v0.02](versions/v0.02.html) | four atoms, settings drawer, first tiny-net |
+| [v0.01](versions/v0.01.html) | first sketch |
+
+Each version is a single self-contained HTML file with no build step and no dependencies. The
+canvas exports to JSON, and to `.py`.
+
+---
+
+## Status
+
+v0.03, July 2026. A prototype and an argument, not a product. Known edges: the mini interpreter is
+a subset and gives up on anything exotic; feedback cycles update on a bang rather than
+continuously (deliberately, so that "recalculate" can never mean "hang"); the microGPT scene is
+for reading rather than running.
+
+By **[Joel Sadler](https://www.linkedin.com/in/souljadler/)**, built in collaboration with Claude
+(Anthropic). Ideas taken, with thanks, from Pure Data, Excel, Smalltalk, Factorio, LabVIEW's
+mistakes, SBGN, IEC 61131-3 ladder logic, and Bret Victor.
