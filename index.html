@@ -116,8 +116,9 @@
   .argbox.hot{background:var(--brush);}
   .argtick{position:absolute;width:1px;background:var(--ink);opacity:.5;}
 
-  .chev{position:absolute;left:-15px;top:0;width:14px;height:var(--faceH);font-size:13px;color:var(--faint);
-        cursor:pointer;text-align:center;line-height:var(--faceH);font-family:var(--mono);}
+  /* disclosure sits outside the cell, full cell height, so it lines up with the block it opens */
+  .chev{position:absolute;left:-18px;top:0;width:16px;height:var(--faceH);font-size:15px;color:var(--mid);
+        cursor:pointer;text-align:center;line-height:var(--faceH);font-family:var(--mono);user-select:none;}
   .chev:hover{color:var(--ink);}
   .xbtn{position:absolute;top:-9px;right:-9px;width:17px;height:17px;border:1px solid var(--ink);border-radius:50%;
         background:#FFF;display:none;align-items:center;justify-content:center;font-size:11px;line-height:1;
