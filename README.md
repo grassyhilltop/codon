@@ -42,18 +42,24 @@ that is what a column always was.
 
 ### The three atoms
 
-**1. CELL.** A named box holding one line. That line can be a literal (`42`), an expression
-(`relu(m * x + c)`), or a page of real Python. Arguments ride the cell's top border as small
-boxes, each with its own input port directly above it, ordered left to right. It is a `def`
-line, drawn.
+**1. CELL.** A named box that reads exactly like a function definition: the name first, then its
+arguments as small text fields on the same line, each with its own socket directly above it, and
+the body folded out underneath. That body can be a literal (`42`), an expression
+(`relu(m * x + c)`), or a page of real Python.
+
+```
+h1  [x] [m1] [c1]              <- the first line is the def line
+relu(m1 * x + c1)              <- the second line is the maths, folded out
+```
 
 **2. WIRE.** A path from one cell's output to one of another cell's argument boxes. A wire is
 not a suggestion of dataflow; it is literally the substitution of that argument by the source
 cell's name. Wire `dose` into `h1`'s `x` and the Python reads `relu(m1 * dose + c1)`.
 
 **3. GATE.** A wire with an opinion: a switch, drawn the way a schematic draws one, with two
-terminals, a blade, and a dashed control link out to the condition that throws it. Closed, it is
-one continuous conductor. This is the only conditional in the language.
+terminals, a blade, and a dashed control link out to the condition that throws it. It is a ladder
+rung turned ninety degrees, so when it is closed there is one unbroken conductor running from the
+socket, through the blade, to the axon. This is the only conditional in the language.
 
 ### The two rules, which cost no atoms
 
@@ -125,7 +131,10 @@ follow, lighting the wire as it goes and the cell when it lands. Pd taught a gen
 Shannon's 1937 thesis showed that all of Boolean logic falls out of switches in series and
 parallel, and it is still the cleanest way to explain conditionality to someone who has never
 programmed. So the gate is a switch: two terminals, a swinging blade, and a dashed control link
-reaching out to the condition that operates it. You can also just click it and throw it by hand.
+reaching out to the condition that operates it. It stands vertically, which matters more than it
+sounds: the socket, the blade and the axon all sit on one line, so a closed gate is visibly one
+unbroken conductor and an open one is visibly a break in it. You can also click it and throw it
+by hand.
 
 ![the gate opening and closing](docs/media/gate.gif)
 
