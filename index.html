@@ -1120,9 +1120,18 @@ function setMorph(target, instant){
   };
   _morphRaf = requestAnimationFrame(step);
 }
+const easeInOut = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
 function applyMorph(){
   const m = S.morph, cl = codeLayout();
-  const ease = m < .5 ? 2*m*m : 1 - Math.pow(-2*m+2, 2)/2;
+  const ease = easeInOut(m);
+  // columns leave a beat apart, so the eye can follow one file at a time across
+  const nCols = cl.cols.length || 1, LAG = Math.min(0.30, 0.07 * nCols);
+  const colOf = {}; cl.cols.forEach((c,i)=>{ c.i = i; });
+  columns().forEach((c,i)=>c.nodes.forEach(n=>{ colOf[n.id] = i; }));
+  const stagger = id => {
+    const i = colOf[id] || 0, lead = (i / Math.max(1, nCols-1)) * LAG;
+    return easeInOut(clamp((m - lead) / Math.max(0.01, 1 - LAG), 0, 1));
+  };
   $('mfill').style.width = (m*100)+'%';
   $('mknob').style.left  = (m*100)+'%';
   $('mlL').classList.toggle('on', m < .5);
@@ -1130,18 +1139,19 @@ function applyMorph(){
   S.nodes.forEach(n=>{
     const el = document.querySelector('[data-blk="'+n.id+'"]'); if (!el) return;
     const d = dims(n), c = cl.nodes[n.id] || { x:n.x, y:n.y, w:d.w, h:d.h };
-    el.style.left   = Math.round(lerp(n.x, c.x, ease))+'px';
-    el.style.top    = Math.round(lerp(n.y, c.y, ease))+'px';
-    el.style.width  = Math.round(lerp(d.w, c.w, ease))+'px';
-    el.style.height = Math.round(lerp(d.h, c.h, ease))+'px';
+    const e = stagger(n.id);
+    el.style.left   = Math.round(lerp(n.x, c.x, e))+'px';
+    el.style.top    = Math.round(lerp(n.y, c.y, e))+'px';
+    el.style.width  = Math.round(lerp(d.w, c.w, e))+'px';
+    el.style.height = Math.round(lerp(d.h, c.h, e))+'px';
     // the box outline survives the whole trip, so the eye can follow each cell to its line
-    el.style.borderColor = m > .72 ? 'transparent' : 'rgba(23,23,26,'+clamp(1 - m*1.15, 0, 1)+')';
-    el.style.boxShadow = m > .28 ? 'none' : '';
-    el.style.background = m > .62 ? 'transparent' : 'var(--card)';
+    el.style.borderColor = e > .72 ? 'transparent' : 'rgba(23,23,26,'+clamp(1 - e*1.15, 0, 1)+')';
+    el.style.boxShadow = e > .28 ? 'none' : '';
+    el.style.background = e > .62 ? 'transparent' : 'var(--card)';
     const v = el.querySelector('.vizlayer'), k = el.querySelector('.codelayer');
-    if (v) v.style.opacity = String(clamp(1 - m*1.7, 0, 1));
+    if (v) v.style.opacity = String(clamp(1 - e*1.7, 0, 1));
     if (v) v.style.pointerEvents = m > .4 ? 'none' : '';
-    if (k) k.style.opacity = String(clamp((m-0.30)*2.2, 0, 1));
+    if (k) k.style.opacity = String(clamp((e-0.30)*2.2, 0, 1));
     const ch = el.querySelector('.chev'); if (ch) ch.style.opacity = String(clamp(1 - m*2.4, 0, 1));
     const xb = el.querySelector('.xbtn'); if (xb) xb.style.display = m > .3 ? 'none' : '';
   });
