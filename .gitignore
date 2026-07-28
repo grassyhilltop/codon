@@ -1,0 +1,7 @@
+.DS_Store
+*.zip
+
+# Working research kept local: raw prompts, sources, and the mech-interp thread.
+# The distilled findings live in docs/research-report.md, which is committed.
+research/
+first prototype/
