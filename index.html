@@ -101,6 +101,7 @@
   /* a hairline keeps the live value from reading as part of the expression */
   .face .lv.div{border-left:1px solid var(--line);padding-left:6px;margin-left:-1px;}
   .face .sep{color:var(--faint);}
+  .face .argrow{display:inline-flex;align-items:center;gap:5px;}
   .tok{border-radius:3px;padding:0 1px;margin:0 -1px;}
   .tok.hot{background:var(--brush);box-shadow:0 1px 0 var(--live);}
   .nm.hot{background:var(--brush);box-shadow:0 1px 0 var(--live);border-radius:3px;}
@@ -130,9 +131,20 @@
        font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;}
   .blk:hover .cmt{opacity:1;}
 
-  .port{position:absolute;display:flex;flex-direction:column;align-items:center;cursor:crosshair;width:16px;z-index:2;}
-  .port.hot span{border-color:var(--live)!important;background:var(--live)!important;}
-  .port.plugged .socket{background:var(--card);}
+  .port{position:absolute;cursor:crosshair;overflow:visible;z-index:2;}
+
+  /* arguments as v0.01 text fields, inline on the cell's first line: name arg arg arg */
+  .argf{display:inline-block;min-width:16px;height:17px;line-height:15px;padding:0 4px;
+        border:1px solid var(--faint);border-radius:3px;background:#FDFDFA;
+        font-family:var(--mono);font-size:11.5px;text-align:center;color:#2E2C28;
+        white-space:nowrap;vertical-align:middle;cursor:text;}
+  .argf.hot{background:var(--brush);border-color:var(--live);}
+  .argf.bare{border-color:transparent;background:transparent;}
+  .blk:hover .argf.bare{border-color:var(--line);background:#FDFDFA;}
+  /* a hairline from the synapse stem down to the field it fills in */
+  .argtie{position:absolute;width:1px;background:var(--ink);opacity:.5;pointer-events:none;}
+  .bodyrow{display:flex;align-items:center;height:22px;padding:0 8px 0 12px;font-family:var(--mono);
+        font-size:12px;color:#3A3830;white-space:nowrap;overflow:hidden;border-top:1px dashed var(--line);}
 
   /* bodies */
   .slrow{padding:1px 10px 7px;display:flex;align-items:center;}
@@ -140,11 +152,20 @@
   .codewrap{padding:0 6px 6px;}
   .autobind{font-family:var(--mono);font-size:11px;line-height:1.6;color:var(--faint);padding:1px 6px 2px;}
   .autobind b{color:var(--mid);font-weight:500;}
+  /* syntax colours: GitHub Light, because it is the palette people already read all day */
+  :root{ --sx-key:#CF222E; --sx-fn:#8250DF; --sx-str:#0A3069; --sx-num:#0550AE; --sx-com:#59636E; --sx-def:#953800; }
+  .kw{color:var(--sx-key);} .fn{color:var(--sx-fn);} .st{color:var(--sx-str);}
+  .num{color:var(--sx-num);} .cm{color:var(--sx-com);} .df{color:var(--sx-def);}
+
   .codebox{border:1px solid var(--line);border-radius:4px;background:#F7F6F2;position:relative;overflow:hidden;}
   .codebox.scroll{overflow:auto;}
-  .codebox textarea{display:block;width:100%;border:none;background:transparent;font-family:var(--mono);
-        font-size:11px;line-height:1.62;padding:6px 8px;resize:none;white-space:pre;color:var(--ink);caret-color:var(--ink);}
-  .codebox pre{font-family:var(--mono);font-size:11px;line-height:1.62;padding:6px 8px;white-space:pre;color:var(--ink);}
+  /* the highlighted layer and the editable layer share exact metrics and sit on top of each other */
+  .codebox pre.hl, .codebox textarea{margin:0;font-family:var(--mono);font-size:11px;line-height:1.62;
+        padding:6px 8px;white-space:pre;border:none;letter-spacing:0;tab-size:4;}
+  .codebox pre.hl{position:absolute;inset:0;pointer-events:none;color:var(--ink);overflow:hidden;}
+  .codebox textarea{display:block;position:relative;width:100%;background:transparent;resize:none;
+        color:transparent;caret-color:var(--ink);}
+  .codebox textarea::selection{background:#CDE3FA;}
   .codebox .ptr{position:absolute;left:0;height:calc(11px * 1.62);background:rgba(30,102,200,.13);
         border-left:2px solid var(--live);width:100%;pointer-events:none;transition:top .09s linear;display:none;}
   .termbox{margin:0 6px 6px;border-radius:4px;background:#131312;color:#E6E4DA;font-family:var(--mono);
@@ -246,6 +267,11 @@ const S = {
     guides:false, guideW:11, minW:44, showVals:true,
     negStyle:'barbulb',        // barbulb | bar | bulb | nc
     bang:'dot',                // dot | pulse | dash | off
+    gateDir:'vertical',        // vertical | horizontal
+    argStyle:'inline',         // inline (v0.01 fields on the face) | border (boxes on the top edge)
+    argBorder:'always',        // always | hover
+    argShow:'swap',            // name | value | swap (name, and the value while you hover the cell)
+    portAlign:'left',          // left | center
     liveGlow:true, brushing:true, snapWire:true, pyEngine:'mini',
   },
   scene:'hello', nodes:[], edges:[], notes:[], cols:[], zoom:1,
@@ -524,8 +550,12 @@ function faceParts(n){
   switch (n.kind){
     case 'cell':
       if (n.mode === 'lit')  return { nm:n.name, bd:String(n.body), edit:'body' };
-      if (n.mode === 'expr') return { nm:n.name, bd:String(n.body), edit:'body', lv:true };
-      return { nm:n.name, lv:true, code:true };
+      // with arguments the first line is the signature and the body folds out underneath,
+      // so a cell reads exactly like a def line: h1 x m1 c1 / relu(m1 * x + c1)
+      if (n.mode === 'expr') return argsOf(n).length
+        ? { nm:n.name, sig:1, row:String(n.body), lv:true }
+        : { nm:n.name, bd:String(n.body), edit:'body', lv:true };
+      return { nm:n.name, sig:1, lv:true, code:true };
     case 'gate':   return { gate:true, bd:String(n.body), edit:'body' };
     case 'button': return { nm:n.name || 'press' };
     case 'clock':  return { nm:'every', bd:(n.ms/1000)+'s', run:true };
@@ -538,31 +568,66 @@ function faceParts(n){
   }
   return { nm:n.kind };
 }
-const GATE_W = 42;   // width of the switch glyph
+const GATE_W = 44, GATE_VW = 24, LEFT_X = 12;
 
+/* what an argument field shows: its name, or the value the wire is currently putting in it */
+function argValue(n, i){
+  const e = S.edges.find(x=>x.t===n.id && x.tp===i); if (!e) return null;
+  let v = _memo[e.f] !== undefined ? _memo[e.f] : valueOf(e.f);
+  if (e.inv) v = invert(v);
+  const s = fmt(v); return s === '' ? null : s;
+}
+function argLabel(n, i, a){
+  const mode = S.settings.argShow;
+  if (mode === 'name') return a;
+  const v = argValue(n, i);
+  if (mode === 'value') return v == null ? a : v;
+  return (n._hover && v != null) ? v : a;      // swap: name, and the value while you hover
+}
+/* arguments live inline on the cell's first line, as v0.01-style text fields */
 function argBoxes(n){
+  if (S.settings.argStyle === 'border') return argBoxesEdge(n);
   const as = argsOf(n); if (!as.length) return [];
-  let x = 7; const out = [];
-  as.forEach(a=>{ const w = Math.max(20, Math.ceil(tw(a, 10.5)) + 12); out.push({ name:a, x, w }); x += w + 5; });
+  const nm = n.name || '';
+  let x = PAD + (nm ? Math.ceil(tw(nm, 12.5, 600)) + GAP : 0);
+  const out = [];
+  as.forEach((a,i)=>{
+    const label = argLabel(n, i, a);
+    const v = argValue(n, i);
+    // size to the wider of name and value so nothing jumps when they swap
+    const wide = Math.max(Math.ceil(tw(a, 11.5)), v != null ? Math.ceil(tw(v, 11.5)) : 0);
+    const w = Math.max(16, wide + 10);
+    out.push({ name:a, label, x, w });
+    x += w + 5;
+  });
   return out;
 }
-const hasArgs = n => argBoxes(n).length > 0;
-/* synapses sit clear above the argument boxes so the two never collide */
-const inLift = n => hasArgs(n) ? 26 : 15;
+const hasArgs = n => argsOf(n).length > 0;
+/* inline fields need no lift; the legacy boxes-on-the-border style does */
+const portLift = n => (S.settings.argStyle === 'border' && hasArgs(n)) ? 11 : 0;
+/* the legacy style: small boxes straddling the top edge */
+function argBoxesEdge(n){
+  const as = argsOf(n); if (!as.length) return [];
+  let x = 7; const out = [];
+  as.forEach((a,i)=>{ const label = argLabel(n, i, a);
+    const w = Math.max(20, Math.ceil(tw(a, 10.5)) + 12); out.push({ name:a, label, x, w }); x += w + 5; });
+  return out;
+}
 function dims(n){
   const ex = !!S.expanded[n.id], p = faceParts(n);
+  const ab = argBoxes(n);
   let w = PAD*2;
   const bits = [];
-  if (p.gate) bits.push(GATE_W);
+  if (p.gate) bits.push(S.settings.gateDir === 'vertical' ? GATE_VW : GATE_W);
   if (p.nm)   bits.push(tw(p.nm, 12.5, 600));
+  if (ab.length) bits.push(ab[ab.length-1].x + ab[ab.length-1].w - ab[0].x);
   if (p.bd)   bits.push(tw(p.bd, 12.5));
   if (p.light) bits.push(13 + GAP + tw('100%', 11));
   if (p.lv && S.settings.showVals){ const s = fmt(n._live); if (s !== '') bits.push(tw(s, 12.5) + 4); }
   if (p.run)  bits.push(12);
   w += bits.reduce((a,b)=>a+b, 0) + Math.max(0, bits.length-1)*GAP;
-  const ab = argBoxes(n);
-  if (ab.length) w = Math.max(w, ab[ab.length-1].x + ab[ab.length-1].w + 8);
   w = Math.max(w, S.settings.minW, 14 + Math.max(inCount(n), outCount(n))*20);
+  if (ex && p.row) w = Math.max(w, PAD + 5 + Math.ceil(tw(spaced(p.row), 12)) + PAD + 6);
   if (ex){
     if (n.kind === 'cell' && n.mode === 'code') w = Math.max(w, n.wide || 208);
     if (n.kind === 'term') w = Math.max(w, 300);
@@ -572,6 +637,7 @@ function dims(n){
   w = Math.ceil(w);
   let h = FACE_H;
   if (ex){
+    if (p.row) h += 22;                                  // the folded-out body line
     if (n.ui === 'slider') h += 24;
     else if (n.kind === 'cell' && n.mode === 'code'){
       const bl = bindLines(n).length, cl = codeLines(n);
@@ -593,92 +659,138 @@ function bindLines(n){
   });
   return out;
 }
+/* one synapse per argument, sitting directly above the field it fills in.
+   otherwise ports hug the left edge by default, so a column runs as one straight line. */
 function portXs(n, k){
   const ab = argBoxes(n);
-  if (k === inCount(n) && ab.length === k && k > 0) return ab.map(b => b.x + b.w/2);
+  if (k === inCount(n) && ab.length === k && k > 0) return ab.map(b => Math.round(b.x + b.w/2));
+  if (k <= 0) return [];                       // a source has no socket at all
   const d = n._d || dims(n);
-  if (k <= 1) return [Math.round(d.w/2)];
-  return Array.from({length:k}, (_,i)=> Math.round(12 + i*20));
+  const base = S.settings.portAlign === 'center' ? Math.round(d.w/2) : LEFT_X;
+  if (k === 1) return [base];
+  return Array.from({length:k}, (_,i)=> Math.round(base + i*20));
 }
-/* a gate's ports sit on its two terminals, so the wire runs THROUGH the switch */
-const GATE_IN_X = PAD + 5, GATE_OUT_X = PAD + 36;
+/* a gate's ports sit on its two terminals, so the wire runs THROUGH the switch.
+   vertical is the default: one straight conductor from the synapse to the axon. */
+const gateInX  = () => S.settings.gateDir === 'vertical' ? PAD + 5 : PAD + 5;
+const gateOutX = () => S.settings.gateDir === 'vertical' ? PAD + 5 : PAD + 36;
 function portPos(n){
   const d = dims(n); n._d = d;
   const ic = inCount(n), oc = outCount(n);
-  const lift = hasArgs(n) ? 11 : 0;
-  const ext = { synapse:{i:13+lift,o:12}, circle:{i:5+lift,o:5}, pd:{i:0+lift,o:0}, max:{i:0+lift,o:0} }[S.settings.portStyle];
-  const ixs = n.kind === 'gate' ? [GATE_IN_X] : portXs(n, ic);
-  const oxs = !oc ? [] : n.kind === 'gate' ? [GATE_OUT_X] : [Math.round(d.w/2)];
+  const lift = portLift(n);
+  const upIn = inLen(lift) - SOCK_CY;             // block top -> socket centre
+  const ixs = n.kind === 'gate' ? [gateInX()] : portXs(n, ic);
+  const oxs = !oc ? []
+    : n.kind === 'gate' ? [gateOutX()]
+    : hasArgs(n) ? [ixs[0]]
+    : [S.settings.portAlign === 'center' ? Math.round(d.w/2) : LEFT_X];
   return {
-    ins:  ixs.map(x=>({x:n.x+x, y:n.y-ext.i})),
-    outs: oxs.map(x=>({x:n.x+x, y:n.y+d.h+ext.o})),
+    ins:  ixs.map(x=>({x:n.x+x, y:n.y-upIn})),
+    outs: oxs.map(x=>({x:n.x+x, y:n.y+d.h+AXON_DROP})),
     inXs:ixs, outXs:oxs, d,
   };
 }
 
 /* ---------- ports: four dialects, one meaning ---------- */
+/* Drawn as SVG so the geometry is exact: the socket is a semicircle of radius R centred
+   at (9, CY), and a plugged axon is a filled dot at that same centre. Centre on centre. */
+const SOCK_R = 6.5, SOCK_CY = 6, AXON_R = 3.9, AXON_DROP = 13;
+const inLen = L => 19 + (L || 0);            // socket centre sits inLen - SOCK_CY above the block
 function portHtml(cx, isIn, plugged, lift){
-  const L = lift || 0;
-  const st = S.settings.portStyle, base = 'left:'+(cx-8)+'px;';
-  const plug = plugged ? '<span class="plugdot" style="position:absolute;left:50%;transform:translateX(-50%);'+
-      (isIn ? 'top:3px;' : 'bottom:1px;') + 'width:7px;height:7px;border-radius:50%;background:var(--ink);"></span>' : '';
-  if (st === 'pd')
-    return '<span class="port'+(plugged?' plugged':'')+'" style="'+base+(isIn?'top:'+(-L)+'px':'bottom:0')+';">'+
-      '<span class="socket" style="width:13px;height:4px;background:var(--ink);"></span>'+(isIn&&L?'<span style="width:1px;height:'+L+'px;background:var(--ink);opacity:.5"></span>':'')+'</span>';
-  if (st === 'max')
-    return isIn
-      ? '<span class="port'+(plugged?' plugged':'')+'" style="'+base+'top:'+(-1-L)+'px;">'+
-        '<span class="socket" style="width:12px;height:6px;border:1.5px solid var(--ink);border-top:none;border-radius:0 0 5px 5px;background:var(--paper);"></span>'+(L?'<span style="width:1px;height:'+L+'px;background:var(--ink);opacity:.5"></span>':'')+'</span>'
-      : '<span class="port" style="'+base+'bottom:-1px;"><span style="width:12px;height:6px;background:var(--ink);border-radius:5px 5px 0 0;"></span></span>';
-  if (st === 'circle')
-    return '<span class="port'+(plugged?' plugged':'')+'" style="'+base+(isIn?'top:'+(-6-L)+'px':'bottom:-6px')+';">'+
-      '<span class="socket" style="width:11px;height:11px;border-radius:50%;background:'+(isIn?'var(--card)':'var(--ink)')+';border:1.5px solid var(--ink);"></span>'+
-      (isIn&&L?'<span style="width:1px;height:'+L+'px;background:var(--ink);opacity:.5"></span>':'')+'</span>';
-  // synapse (codon): a clear cup you plug the axon dot into
-  return isIn
-    ? '<span class="port'+(plugged?' plugged':'')+'" style="'+base+'top:'+(-15-L)+'px;">'+
-      '<span class="socket" style="position:relative;width:13px;height:8px;border:1.5px solid var(--ink);border-top:none;border-radius:0 0 13px 13px;background:var(--card);">'+plug+'</span>'+
-      '<span style="width:1.5px;height:'+(L ? L-1 : 7)+'px;background:var(--ink);"></span></span>'
-    : '<span class="port" style="'+base+'bottom:-16px;">'+
-      '<span style="width:1.5px;height:8px;background:var(--ink);"></span>'+
-      '<span style="width:8px;height:8px;border-radius:50%;background:var(--ink);"></span></span>';
+  const st = S.settings.portStyle;
+  if (isIn){
+    const H = inLen(lift), cy = SOCK_CY;
+    let g = '';
+    if (st === 'circle')
+      g = '<circle cx="9" cy="'+cy+'" r="5.4" fill="var(--card)" stroke="var(--ink)" stroke-width="1.5"/>'
+        + '<line x1="9" y1="'+(cy+5.4)+'" x2="9" y2="'+H+'" stroke="var(--ink)" stroke-width="1.5"/>';
+    else if (st === 'pd')
+      g = '<rect x="2.5" y="'+(cy-2)+'" width="13" height="4" fill="var(--ink)"/>'
+        + '<line x1="9" y1="'+(cy+2)+'" x2="9" y2="'+H+'" stroke="var(--ink)" stroke-width="1" opacity=".55"/>';
+    else if (st === 'max')
+      g = '<path d="M3,'+(cy-3.5)+' h12 v2 a6,4.5 0 0 1 -12,0 z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>'
+        + '<line x1="9" y1="'+(cy+4)+'" x2="9" y2="'+H+'" stroke="var(--ink)" stroke-width="1.5"/>';
+    else  // synapse: a clear cup on a stem. the stem starts BELOW the arc, never inside it.
+      g = '<path d="M'+(9-SOCK_R)+','+cy+' A'+SOCK_R+','+SOCK_R+' 0 0 0 '+(9+SOCK_R)+','+cy+'" '
+        + 'fill="var(--card)" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>'
+        + '<line x1="9" y1="'+(cy+SOCK_R-0.4)+'" x2="9" y2="'+H+'" stroke="var(--ink)" stroke-width="1.5"/>';
+    if (plugged) g += '<circle cx="9" cy="'+cy+'" r="'+AXON_R+'" fill="var(--ink)"/>';
+    return '<svg class="port" style="left:'+(cx-9)+'px;top:'+(-H)+'px;" width="18" height="'+H+'" viewBox="0 0 18 '+H+'">'+g+'</svg>';
+  }
+  const H = AXON_DROP + AXON_R + 1;
+  const g = '<line x1="9" y1="0" x2="9" y2="'+AXON_DROP+'" stroke="var(--ink)" stroke-width="1.5"/>'
+          + '<circle cx="9" cy="'+AXON_DROP+'" r="'+AXON_R+'" fill="var(--ink)"/>';
+  return '<svg class="port" style="left:'+(cx-9)+'px;top:100%;" width="18" height="'+H+'" viewBox="0 0 18 '+H+'">'+g+'</svg>';
 }
 
 /* ---------- the gate glyph: a real circuit switch ----------
    two terminals, a hinged blade, and a dashed control link to the
    condition that actuates it. closed = one continuous conductor.      */
 function gateSvg(n){
-  const open = n._open === false, man = n.manual != null;
-  const H = FACE_H, y = 15, x1 = 5, x2 = 36;
-  const bx = open ? 31 : x2, by = open ? 5 : y;      // the blade swings up to break the circuit
+  const open = n._open === false, man = n.manual != null, H = FACE_H;
+  const tip = man ? 'thrown by hand, click to release' : 'click to throw by hand';
+  const term = (x,y) => '<circle cx="'+x+'" cy="'+y+'" r="2.7" fill="var(--card)" stroke="var(--ink)" stroke-width="1.4"/>';
+
+  if (S.settings.gateDir === 'vertical'){
+    // a ladder rung turned ninety degrees: one conductor straight down through the switch,
+    // so the synapse, the blade and the axon all sit on the same vertical line
+    const x = 5, yT = 4, yB = H - 4;
+    const bx = open ? 19 : x, by = open ? yB - 3 : yB;
+    const mx = (x + bx)/2, my = (yT + by)/2;
+    return '<svg class="gateglyph" width="'+GATE_VW+'" height="'+H+'" viewBox="0 0 '+GATE_VW+' '+H+'" '+
+      'style="flex:none;overflow:visible;cursor:pointer;" title="'+tip+'">'+
+      '<line x1="'+x+'" y1="-4" x2="'+x+'" y2="'+yT+'" stroke="var(--ink)" stroke-width="1.5"/>'+
+      '<line x1="'+x+'" y1="'+yB+'" x2="'+x+'" y2="'+(H+4)+'" stroke="var(--ink)" stroke-width="1.5"/>'+
+      '<line x1="'+x+'" y1="'+yT+'" x2="'+bx+'" y2="'+by+'" stroke="var(--ink)" stroke-width="2.3" stroke-linecap="round"/>'+
+      term(x, yT) + term(x, yB) +
+      // the control link leaves the blade and points straight at the condition beside it
+      '<path d="M'+(mx + 2)+','+(my + 1)+' L'+(GATE_VW + 1)+','+(H/2)+'" fill="none" '+
+        'stroke="var(--ink)" stroke-width="1.1" stroke-dasharray="1.8 2" opacity="'+(man?1:.9)+'"/>'+
+      (man ? '<rect x="'+(mx - 1.5)+'" y="'+(my - 1.5)+'" width="5" height="5" fill="var(--ink)"/>' : '')+
+      '</svg>';
+  }
+  const y = 15, x1 = 5, x2 = 36;
+  const bx = open ? 31 : x2, by = open ? 5 : y;
   return '<svg class="gateglyph" width="'+GATE_W+'" height="'+H+'" viewBox="0 0 '+GATE_W+' '+H+'" '+
-    'style="flex:none;overflow:visible;cursor:pointer;" title="'+(man?'thrown by hand, click to release':'click to throw by hand')+'">'+
-    // the conductor arrives from the cell's top edge and leaves from the bottom: one continuous path
-    '<line x1="'+x1+'" y1="-2" x2="'+x1+'" y2="'+y+'" stroke="var(--ink)" stroke-width="1.4"/>'+
-    '<line x1="'+x2+'" y1="'+y+'" x2="'+x2+'" y2="'+(H+2)+'" stroke="var(--ink)" stroke-width="1.4"/>'+
+    'style="flex:none;overflow:visible;cursor:pointer;" title="'+tip+'">'+
+    '<line x1="'+x1+'" y1="-3" x2="'+x1+'" y2="'+y+'" stroke="var(--ink)" stroke-width="1.4"/>'+
+    '<line x1="'+x2+'" y1="'+y+'" x2="'+x2+'" y2="'+(H+3)+'" stroke="var(--ink)" stroke-width="1.4"/>'+
     '<line x1="'+x1+'" y1="'+y+'" x2="'+bx+'" y2="'+by+'" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>'+
-    '<circle cx="'+x1+'" cy="'+y+'" r="2.7" fill="var(--card)" stroke="var(--ink)" stroke-width="1.4"/>'+
-    '<circle cx="'+x2+'" cy="'+y+'" r="2.7" fill="var(--card)" stroke="var(--ink)" stroke-width="1.4"/>'+
-    // the dashed control link: it reaches out to the condition that actuates the blade
+    term(x1, y) + term(x2, y) +
     '<path d="M20,'+(open?9:y-2)+' L20,4 L'+(GATE_W+3)+',4" fill="none" stroke="var(--ink)" stroke-width="1" '+
-      'stroke-dasharray="1.7 1.9" opacity="'+(man?1:.8)+'"/>'+
+      'stroke-dasharray="1.7 1.9" opacity="'+(man?1:.85)+'"/>'+
     (man ? '<rect x="17.5" y="'+(open?11:y-4)+'" width="5" height="5" fill="var(--ink)"/>' : '')+
     '</svg>';
 }
 
 /* ---------- wires ---------- */
-function wirePath(x1,y1,x2,y2,style){
-  const dx = x2-x1, dy = y2-y1, adx = Math.abs(dx);
+/* Subway routing: only vertical, horizontal and 45 degrees, with a fixed leader off each port.
+   A wire that has to go back up is taken out to the side and up cleanly, never underneath a cell. */
+const LEAD = 9;                               // a fixed straight leader off every port
+function wirePath(x1,y1,x2,y2,style,lane){
+  const dx = x2-x1, dy = y2-y1, adx = Math.abs(dx), sx = Math.sign(dx) || 1;
   if (style === 'curved')   return 'M'+x1+','+y1+' C'+x1+','+(y1+55)+' '+x2+','+(y2-55)+' '+x2+','+y2;
   if (style === 'straight') return 'M'+x1+','+y1+' L'+x2+','+y2;
   if (style === 'stepped')  return 'M'+x1+','+y1+' L'+x1+','+((y1+y2)/2)+' L'+x2+','+((y1+y2)/2)+' L'+x2+','+y2;
-  const s = 14, sx = Math.sign(dx) || 1;
-  if (adx < 2) return 'M'+x1+','+y1+' L'+x2+','+y2;
-  if (dy >= adx){ const v = (dy-adx)/2; return 'M'+x1+','+y1+' L'+x1+','+(y1+v)+' L'+x2+','+(y1+v+adx)+' L'+x2+','+y2; }
-  if ((dy-2*s)/2 >= 8){ const r = (dy-2*s)/2, v = (dy-2*r)/2;
-    return 'M'+x1+','+y1+' L'+x1+','+(y1+v)+' L'+(x1+sx*r)+','+(y1+v+r)+' L'+(x2-sx*r)+','+(y2-v-r)+' L'+x2+','+(y2-v)+' L'+x2+','+y2; }
-  const lead = Math.max(dy*0.4, 34);
-  return 'M'+x1+','+y1+' C'+x1+','+(y1+lead)+' '+x2+','+(y2-lead)+' '+x2+','+y2;
+
+  const P = (...pts) => 'M' + pts.map(p=>p[0]+','+p[1]).join(' L');
+  if (adx < 1.5) return P([x1,y1],[x2,y2]);
+
+  // backwards: drop, cross to a clear side lane, climb it, come back in, drop into the socket
+  if (dy < 12){
+    const L = lane != null ? lane : Math.max(x1, x2) + 52;
+    const yA = y1 + 16, yB = y2 - 16, k = 10;
+    const a = Math.sign(L - x1) || 1, b = Math.sign(x2 - L) || 1;
+    return P([x1,y1],[x1,yA-k],[x1+a*k,yA],[L-a*k,yA],[L,yA-k],[L,yB+k],[L+b*k,yB],[x2-b*k,yB],[x2,yB+k],[x2,y2]);
+  }
+  const run = dy - 2*LEAD;                    // vertical room available for the 45 degree part
+  if (run >= adx){                            // down, one clean diagonal, down
+    const v = (run - adx)/2;
+    return P([x1,y1],[x1,y1+LEAD+v],[x2,y1+LEAD+v+adx],[x2,y2]);
+  }
+  // not enough height for a single diagonal: two 45s with a horizontal between them
+  const r = run/2;
+  return P([x1,y1],[x1,y1+LEAD],[x1+sx*r,y1+LEAD+r],[x2-sx*r,y1+LEAD+r],[x2,y2-LEAD],[x2,y2]);
 }
 function edgeValue(e){ const v = _memo[e.f]; return typeof v === 'number' ? v : null; }
 function edgeStyle(e){
@@ -942,12 +1054,31 @@ function spaced(s){
     .replace(/\* \*/g, '**')
     .trim();
 }
+/* a single left-to-right tokeniser, so a string containing "def" is never recoloured */
+const PY_KW = /^(def|class|return|if|else|elif|for|while|in|is|not|and|or|import|from|as|with|try|except|finally|lambda|pass|break|continue|global|yield|True|False|None|self)$/;
+const PY_FN = /^(relu|tanh|sigmoid|exp|log|sqrt|abs|min|max|round|sum|len|range|softmax|print|enumerate|sorted|set|list|dict|str|int|float|open|random|append)$/;
 function pyHighlight(src){
-  return esc(src)
-    .replace(/(#[^\n]*)/g, '<span class="cm">$1</span>')
-    .replace(/\b(def|return|if|else|elif|for|while|in|import|from|not|and|or|True|False|None|print)\b/g, '<span class="kw">$1</span>')
-    .replace(/\b(relu|tanh|sigmoid|exp|log|sqrt|abs|min|max|round|sum|len|range|softmax)\b/g, '<span class="fn">$1</span>')
-    .replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+  const s = String(src == null ? '' : src);
+  const re = /(#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\bf?["'])|(\b\d[\d_]*\.?\d*(?:e-?\d+)?\b)|([A-Za-z_]\w*)/g;
+  let out = '', i = 0, m;
+  while ((m = re.exec(s))){
+    out += esc(s.slice(i, m.index));
+    const t = m[0];
+    if (m[1])      out += '<span class="cm">' + esc(t) + '</span>';
+    else if (m[2]) out += '<span class="st">' + esc(t) + '</span>';
+    else if (m[4]) out += '<span class="num">' + esc(t) + '</span>';
+    else if (m[5]){
+      const after = s.slice(m.index + t.length);
+      if (PY_KW.test(t))      out += '<span class="kw">' + esc(t) + '</span>';
+      else if (PY_FN.test(t)) out += '<span class="fn">' + esc(t) + '</span>';
+      else if (/^\s*\(/.test(after) || /\bdef\s+$/.test(s.slice(0, m.index)))
+                              out += '<span class="df">' + esc(t) + '</span>';
+      else                    out += esc(t);
+    }
+    else out += esc(t);
+    i = m.index + t.length;
+  }
+  return out + esc(s.slice(i));
 }
 
 /* ---------- columns: a column is a file; at full python it is a tab ---------- */
@@ -998,27 +1129,37 @@ function blockHtml(n){
   const ab = argBoxes(n);
   let inner = '<div class="vizlayer" data-viz="'+n.id+'">';
 
-  /* face: one aligned monospace line, centred both ways */
-  inner += '<div class="face'+(p.gate?' left':'')+'">';
+  /* face: one aligned monospace line. a cell with arguments reads as its signature. */
+  const bare = S.settings.argBorder === 'hover' ? ' bare' : '';
+  const argf = (b,i)=> '<span class="argf'+bare+'" data-argname="'+esc(b.name)+'" data-arg="'+n.id+':'+i+'" '+
+        'contenteditable="true" spellcheck="false" style="width:'+b.w+'px;">'+esc(b.label)+'</span>';
+  const inline = S.settings.argStyle !== 'border';
+  inner += '<div class="face'+((p.gate || p.sig) ? ' left' : '')+'">';
   if (p.gate) inner += gateSvg(n);
   if (p.nm)   inner += '<span class="nm" data-name="'+esc(sanitize(n.name||''))+'">'+esc(p.nm)+'</span>';
+  if (inline && ab.length) inner += '<span class="argrow">'+ab.map(argf).join('')+'</span>';
   if (p.edit) inner += '<span class="bd" data-edit="'+n.id+'" contenteditable="true" spellcheck="false">'+
                        (n.mode === 'lit' ? esc(String(n.body)) : tokenize(spaced(n.body)))+'</span>';
   else if (p.bd) inner += '<span class="bd">'+esc(p.bd)+'</span>';
   if (p.light) inner += '<span class="lightdot" data-light="'+n.id+'"></span><span class="lv" data-lightpct="'+n.id+'"></span>';
-  if (p.lv && S.settings.showVals) inner += '<span class="lv'+((p.bd||p.code)?' div':'')+'" data-live="'+n.id+'">'+esc(fmt(n._live))+'</span>';
+  if (p.lv && S.settings.showVals) inner += '<span class="lv'+((p.bd||p.code||p.sig)?' div':'')+'" data-live="'+n.id+'">'+esc(fmt(n._live))+'</span>';
   if (p.run)  inner += '<span class="lv" data-clock="'+n.id+'" style="cursor:pointer;">'+(n.on?'stop':'run')+'</span>';
   inner += '</div>';
 
-  /* arguments ride the top border; each synapse lands on its own box */
-  if (ab.length){
-    inner += '<div class="args">';
-    ab.forEach((b,i)=>{
-      inner += '<div class="argbox" data-argname="'+esc(b.name)+'" data-arg="'+n.id+':'+i+'" contenteditable="true" spellcheck="false" '+
-               'style="left:'+b.x+'px;width:'+b.w+'px;">'+esc(b.name)+'</div>';
-    });
-    inner += '</div>';
+  /* legacy option: the same fields straddling the top edge, with a tie down to each */
+  if (!inline && ab.length){
+    inner += '<div class="args">'+ab.map((b,i)=>
+      '<div class="argbox" data-argname="'+esc(b.name)+'" data-arg="'+n.id+':'+i+'" contenteditable="true" '+
+      'spellcheck="false" style="left:'+b.x+'px;width:'+b.w+'px;">'+esc(b.label)+'</div>').join('')+'</div>';
   }
+  /* a hairline from each synapse stem down onto the field it fills in */
+  if (inline && ab.length) inner += ab.map(b=>
+    '<span class="argtie" style="left:'+Math.round(b.x + b.w/2)+'px;top:0;height:5px;"></span>').join('');
+
+  /* the body, folded out under the signature */
+  if (ex && p.row)
+    inner += '<div class="bodyrow"><span class="bd" data-edit="'+n.id+'" contenteditable="true" spellcheck="false">'+
+             tokenize(spaced(p.row))+'</span></div>';
 
   /* bodies */
   if (ex && n.ui === 'slider')
@@ -1033,6 +1174,7 @@ function blockHtml(n){
     const scroll = n.maxLines && codeLines(n) > n.maxLines;
     inner += '<div class="codebox'+(scroll?' scroll':'')+'"'+(scroll?' style="max-height:'+(n.maxLines*17.8+12)+'px"':'')+'>'+
       '<div class="ptr" data-ptr="'+n.id+'"></div>'+
+      '<pre class="hl" data-hl="'+n.id+'" aria-hidden="true">'+pyHighlight(n.body||'')+'</pre>'+
       '<textarea data-code="'+n.id+'" rows="'+codeLines(n)+'" spellcheck="false" wrap="off">'+esc(n.body||'')+'</textarea></div></div>';
   }
   if (ex && n.kind === 'term'){
@@ -1041,7 +1183,7 @@ function blockHtml(n){
   }
 
   /* ports */
-  const lift = hasArgs(n) ? 11 : 0;
+  const lift = portLift(n);
   pp.inXs.forEach((cx,i)=>{
     const plugged = S.edges.some(e=>e.t===n.id && e.tp===i);
     inner += portHtml(cx, true, plugged, lift).replace('class="port', 'data-port="'+n.id+':in:'+i+'" class="port');
@@ -1262,7 +1404,9 @@ function sceneNet(){
       {f:'y', t:'loss', tp:0}, {f:'target', t:'loss', tp:1},
       {f:'y', t:'wy', tp:0},
     ],
-    expanded:{ dose:true, m1:true, c1:true, m2:true, c2:true, w3:true, w4:true, c3:true },
+    // the neurons open so the signature line and the folded-out maths both read
+    expanded:{ dose:true, m1:true, c1:true, m2:true, c2:true, w3:true, w4:true, c3:true,
+               h1:true, h2:true, y:true, loss:true },
     settings:{ wireWeight:true },
   };
 }
@@ -1637,7 +1781,7 @@ function sceneGpt(){
     zoom: 0.6,
     cols:['data','engine','model','train','sample'],
     notes:[
-      {x:26, y:22, text:'karpathy\'s microGPT, whole, on one screen. eight cells, five columns, about 250 lines.\nthe column is the file, the cell is the block, and the cell face is the def line.\npress run: the lit cell is the function executing, the bar inside it is the line it is on.\nzoom with - and = . drag the isomorphism slider right and the whole model becomes five .py tabs.'},
+      {x:26, y:22, text:'karpathy\'s microGPT, whole, on one screen. eight cells, five columns, about 250 lines.\nthe column is the file, the cell is the block, and the cell face is the def line.\ndrawn wires only ever run downhill. a link that would have to climb back up a column is a\nname reference instead, exactly the way one .py file reaches another: a wire with no ink.\npress run: the lit cell is the function executing, the bar inside it is the line it is on.'},
     ],
     nodes:[
       cell('d1','dataset',   GPT_SRC.dataset,    24, 168, 15, 'data'),
@@ -1650,10 +1794,12 @@ function sceneGpt(){
       cell('d8','sample',    GPT_SRC.sample,   1464, 720, 22, 'sample'),
       {id:'go', kind:'button', name:'run', x:1464, y:96, noIn:true, col:'train'},
     ],
+    // only downhill wires are drawn. the links that would have to climb back up a column
+    // (tokenizer -> parameters, helpers -> gpt) are name references, the way one .py file
+    // reaches another: a wire with no ink beats a wire that snakes under a cell.
     edges:[
-      {f:'d1', t:'d2', tp:0}, {f:'d2', t:'d5', tp:0}, {f:'d3', t:'d4', tp:0},
-      {f:'d4', t:'d6', tp:0}, {f:'d5', t:'d6', tp:0}, {f:'d6', t:'d7', tp:0},
-      {f:'go', t:'d7', tp:1}, {f:'d7', t:'d8', tp:0},
+      {f:'d1', t:'d2', tp:0}, {f:'d3', t:'d4', tp:0},
+      {f:'d5', t:'d6', tp:0}, {f:'d6', t:'d7', tp:0}, {f:'d7', t:'d8', tp:0},
     ],
     expanded:{ d1:true, d2:true, d3:true, d4:true, d5:true, d6:true, d7:true, d8:true },
   };
@@ -1688,10 +1834,9 @@ function runGptDemo(){
    ============================================================ */
 const PALETTE = [
   { grp:'ATOMS', items:[
-    { label:'cell', g:'42', text:'v 42', atom:1 },
-    { label:'cell', g:'m*x+c', text:'f(x) m * x + c', atom:1 },
-    { label:'gate', g:'x>0', text:'gate x > 0', atom:1 },
+    { label:'cell', g:'f(x) m*x+c', text:'f(x) m * x + c', atom:1 },
     { label:'wire', g:'drag a port', atom:1, inert:1 },
+    { label:'gate', g:'x > 0', text:'gate x > 0', atom:1 },
   ], hint:'a value is a cell that has finished computing. name = a wire with no ink. nest = cells in cells.' },
   { grp:'MOLECULES', items:[
     { label:'button', text:'button' }, { label:'slider', text:'slider t 0.5' },
@@ -1754,7 +1899,14 @@ function renderDrawer(){
     '<span class="opt '+(st[name]===o?'on':'')+'" data-set="'+name+':'+o+'">'+o+'</span>').join('')+'</div>';
   $('drawer').innerHTML =
     '<div class="dh">settings<span id="drawerX">close</span></div>'+
-    '<div class="sect"><div class="sh">PORT LANGUAGE</div>'+opts('portStyle',['synapse','pd','circle','max'])+'</div>'+
+    '<div class="sect"><div class="sh">PORT LANGUAGE</div>'+opts('portStyle',['synapse','pd','circle','max'])+
+      '<div style="height:6px"></div><div class="sh" style="margin:0 0 6px">ALIGNMENT</div>'+opts('portAlign',['left','center'])+'</div>'+
+    '<div class="sect"><div class="sh">ARGUMENTS</div>'+opts('argStyle',['inline','border'])+
+      '<div style="height:6px"></div><div class="sh" style="margin:0 0 6px">FIELD BORDER</div>'+opts('argBorder',['always','hover'])+
+      '<div style="height:6px"></div><div class="sh" style="margin:0 0 6px">FIELD SHOWS</div>'+opts('argShow',['swap','name','value'])+
+      '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">inline puts the fields on the cell\'s first line, so it reads as a def. swap shows the name, and the value while you hover the cell.</div></div>'+
+    '<div class="sect"><div class="sh">CONDITIONAL</div>'+opts('gateDir',['vertical','horizontal'])+
+      '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">vertical is a ladder rung turned ninety degrees: one conductor straight down through the blade, with the condition beside it.</div></div>'+
     '<div class="sect"><div class="sh">WIRES</div>'+opts('wireStyle',['subway','curved','straight','stepped'])+
       '<div class="srow"><label>weight on wire</label><input type="checkbox" '+(st.wireWeight?'checked':'')+' data-scheck="wireWeight"></div></div>'+
     '<div class="sect"><div class="sh">INHIBITION GLYPH</div>'+opts('negStyle',['barbulb','bar','bulb','nc'])+
@@ -2001,12 +2153,37 @@ document.addEventListener('mouseup', e=>{
   }
 });
 
-/* --- brushing --- */
+/* keep the highlighted layer glued to the textarea while it scrolls */
+document.addEventListener('scroll', e=>{
+  const t = e.target;
+  if (t.dataset && t.dataset.code){
+    const hl = document.querySelector('[data-hl="'+t.dataset.code+'"]');
+    if (hl){ hl.scrollTop = t.scrollTop; hl.scrollLeft = t.scrollLeft; }
+  }
+}, true);
+
+/* --- brushing, and the argument name/value swap on cell hover --- */
+function refreshArgs(){
+  S.nodes.forEach(n=>{
+    const ab = argBoxes(n); if (!ab.length) return;
+    ab.forEach((b,i)=>{
+      const el = document.querySelector('[data-arg="'+n.id+':'+i+'"]');
+      if (el && document.activeElement !== el && el.textContent !== b.label) el.textContent = b.label;
+    });
+  });
+}
 document.addEventListener('mouseover', e=>{
   const t = e.target;
+  const blk = t.closest && t.closest('[data-blk]');
+  const id = blk ? blk.dataset.blk : null;
+  if (S._hoverBlk !== id){
+    S._hoverBlk = id;
+    S.nodes.forEach(x=>{ x._hover = (x.id === id); });
+    if (S.settings.argShow === 'swap') refreshArgs();
+  }
   const tok = t.closest && (t.closest('[data-tok]') || t.closest('[data-name]') || t.closest('[data-argname]'));
   if (tok){ setBrush(tok.dataset.tok || tok.dataset.name || tok.dataset.argname); return; }
-  if (!t.closest || !t.closest('.blk')) setBrush(null);
+  if (!blk) setBrush(null);
 });
 document.addEventListener('mouseleave', ()=>setBrush(null));
 
@@ -2029,7 +2206,11 @@ document.addEventListener('input', e=>{
     const n = nodeById(t.dataset.slider); n.body = t.value; renderLive();
     const f = document.querySelector('[data-edit="'+n.id+'"]'); if (f && document.activeElement !== f) f.textContent = String(n.body);
   }
-  else if (t.dataset.code){ const n = nodeById(t.dataset.code); n.body = t.value; t.rows = codeLines(n); renderLive(); }
+  else if (t.dataset.code){
+    const n = nodeById(t.dataset.code); n.body = t.value; t.rows = codeLines(n);
+    const hl = document.querySelector('[data-hl="'+n.id+'"]'); if (hl) hl.innerHTML = pyHighlight(n.body);
+    renderLive();
+  }
   else if (t.dataset.edit){ const n = nodeById(t.dataset.edit);
     n.body = t.textContent; renderLive();
     const b = document.querySelector('[data-blk="'+n.id+'"]'); if (b) b.style.width = dims(n).w+'px'; }
