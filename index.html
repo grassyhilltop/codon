@@ -63,11 +63,16 @@
   #pal{width:162px;flex:none;border-right:1px solid var(--line);background:#FCFCFA;padding:13px 11px;display:flex;flex-direction:column;gap:15px;overflow-y:auto;}
   #pal .grp{display:flex;flex-direction:column;gap:4px;}
   #pal .grp .h{font-size:9.5px;letter-spacing:.15em;color:var(--mid);font-family:var(--mono);margin-bottom:2px;}
-  .ptile{padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:#FFF;cursor:grab;font-size:11.5px;user-select:none;display:flex;align-items:center;gap:6px;font-family:var(--mono);}
+  /* tiles hug their label; atoms show a small picture of what actually lands on the paper */
+  #pal .grp{align-items:flex-start;}
+  .ptile{padding:3px 9px;border:1px solid var(--line);border-radius:5px;background:#FFF;cursor:grab;
+        font-size:11.5px;user-select:none;display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);
+        align-self:flex-start;}
   .ptile:hover{border-color:var(--ink);}
-  .ptile.atom{border-color:var(--ink);border-width:1.5px;}
+  .ptile.atom{border-color:var(--ink);border-width:1.5px;padding:2px 9px 2px 4px;}
   .ptile.egg{border:1.5px solid var(--ink);background:var(--wash);}
-  .ptile .g{color:var(--mid);font-size:10px;margin-left:auto;}
+  .ptile .mini{display:flex;flex:none;}
+  .ptile .pl{line-height:1;}
   #pal .hint{font-size:10px;color:var(--faint);line-height:1.5;font-family:var(--sans);}
   #pal .foot{margin-top:auto;font-size:9.5px;color:var(--faint);line-height:1.6;}
   #pal .foot code{font-family:var(--mono);}
@@ -77,9 +82,20 @@
   #paper{position:relative;width:3600px;height:2400px;}
   #grid,#guides{position:absolute;inset:0;pointer-events:none;}
   #wireSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
-  #wireHit{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+  /* the wire hit layer must be invisible to the mouse except on the wires themselves,
+     or the svg root swallows every click on empty paper */
+  #wireHit{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;}
   #wireHit path{pointer-events:stroke;cursor:pointer;}
-  .note{position:absolute;font-size:11px;color:var(--faint);font-family:var(--mono);pointer-events:none;white-space:pre;line-height:1.55;}
+  /* comments are real text boxes: drag them, resize them, type in them */
+  .note{position:absolute;font-size:11.5px;color:var(--mid);font-family:var(--sans);line-height:1.55;
+        padding:3px 5px;border:1px solid transparent;border-radius:4px;cursor:move;white-space:pre-wrap;
+        overflow-wrap:break-word;background:transparent;}
+  .note:hover{border-color:var(--line);background:rgba(255,255,255,.75);}
+  .note.editing{border-color:var(--live);background:#FFF;cursor:text;white-space:pre-wrap;}
+  .note .ngrip{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;cursor:nwse-resize;opacity:0;}
+  .note:hover .ngrip{opacity:1;}
+  .note .ngrip:after{content:"";position:absolute;right:3px;bottom:3px;width:6px;height:6px;
+        border-right:1.5px solid var(--faint);border-bottom:1.5px solid var(--faint);}
   .colhead{position:absolute;font-family:var(--mono);font-size:11px;color:var(--mid);pointer-events:none;white-space:nowrap;}
 
   /* ---------- cells ---------- */
@@ -92,8 +108,9 @@
   .blk.firing{box-shadow:0 0 0 2px var(--live),0 0 14px rgba(30,102,200,.35);}
   .blk.snapok{box-shadow:0 0 0 2px var(--live);}
 
+  /* line-height matches the row height so the text sits on the optical centre, not a few px low */
   .face{display:flex;align-items:center;justify-content:center;height:var(--faceH);padding:0 7px;
-        font-family:var(--mono);font-size:12.5px;line-height:1;white-space:nowrap;overflow:hidden;gap:6px;}
+        font-family:var(--mono);font-size:12.5px;line-height:var(--faceH);white-space:nowrap;gap:6px;}
   .face.left{justify-content:flex-start;}
   .face .nm{font-weight:600;}
   .face .bd{color:#2E2C28;}
@@ -106,26 +123,36 @@
   .tok.hot{background:var(--brush);box-shadow:0 1px 0 var(--live);}
   .nm.hot{background:var(--brush);box-shadow:0 1px 0 var(--live);border-radius:3px;}
   .facein{border:none;background:transparent;font-family:var(--mono);font-size:12.5px;color:var(--ink);padding:0;text-align:center;}
+  /* the whole first line, back as the text you typed */
+  .sigedit{flex:1;min-width:0;border:none;background:transparent;font-family:var(--mono);font-size:12.5px;
+        line-height:var(--faceH);color:var(--ink);padding:0;caret-color:var(--live);}
   [contenteditable]{outline:none;}
   [contenteditable]:focus{background:var(--brush);border-radius:3px;}
 
   /* argument boxes riding the top border (v0.01 style, restored) */
   .args{position:absolute;top:0;left:0;height:0;}
-  .argbox{position:absolute;top:-8px;height:16px;border:1px solid var(--ink);border-radius:3px;background:var(--card);
-          font-family:var(--mono);font-size:10.5px;line-height:14px;text-align:center;color:#2E2C28;cursor:text;
-          overflow:hidden;white-space:nowrap;}
-  .argbox.hot{background:var(--brush);}
+  /* the border style: the label sits on the edge and its value sits under it, always both */
+  .argbox{position:absolute;top:-9px;height:15px;border:1px solid var(--ink);border-radius:3px;background:var(--card);
+          font-family:var(--mono);font-size:10px;line-height:13px;text-align:center;color:var(--mid);cursor:text;
+          overflow:hidden;white-space:nowrap;z-index:2;}
+  .argbox.hot{background:var(--brush);color:var(--ink);}
+  .argval{position:absolute;top:8px;height:16px;font-family:var(--mono);font-size:11.5px;line-height:16px;
+          text-align:center;color:#2E2C28;pointer-events:none;}
   .argtick{position:absolute;width:1px;background:var(--ink);opacity:.5;}
 
   /* disclosure sits outside the cell, full cell height, so it lines up with the block it opens */
   .chev{position:absolute;left:-18px;top:0;width:16px;height:var(--faceH);font-size:15px;color:var(--mid);
         cursor:pointer;text-align:center;line-height:var(--faceH);font-family:var(--mono);user-select:none;}
   .chev:hover{color:var(--ink);}
-  .xbtn{position:absolute;top:-9px;right:-9px;width:17px;height:17px;border:1px solid var(--ink);border-radius:50%;
-        background:#FFF;display:none;align-items:center;justify-content:center;font-size:11px;line-height:1;
-        cursor:pointer;font-family:var(--mono);color:var(--ink);z-index:3;}
-  .blk:hover .xbtn,.blk.sel .xbtn{display:flex;}
-  .xbtn:hover{background:var(--ink);color:#FFF;}
+  /* chrome lives outside the cell, above its top-right corner, and only while you are near it.
+     the wrapper is taller than the buttons so the pointer can travel up to them without a gap. */
+  .chrome{position:absolute;top:-24px;right:-10px;height:26px;padding-bottom:8px;display:flex;gap:4px;
+        align-items:flex-start;opacity:0;pointer-events:none;transition:opacity .1s;z-index:4;}
+  .blk:hover .chrome,.blk.sel .chrome,.chrome:hover{opacity:1;pointer-events:auto;}
+  .chrome span{width:17px;height:17px;border:1px solid var(--ink);border-radius:50%;background:#FFF;
+        display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;
+        cursor:pointer;font-family:var(--mono);color:var(--ink);}
+  .chrome span:hover{background:var(--ink);color:#FFF;}
   .resz{position:absolute;right:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;}
   .cmt{position:absolute;left:calc(100% + 7px);top:0;height:var(--faceH);display:flex;align-items:center;
        font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s;}
@@ -143,22 +170,40 @@
   .blk:hover .argf.bare{border-color:var(--line);background:#FDFDFA;}
   /* a hairline from the synapse stem down to the field it fills in */
   .argtie{position:absolute;width:1px;background:var(--ink);opacity:.5;pointer-events:none;}
-  .bodyrow{display:flex;align-items:center;height:22px;padding:0 8px 0 12px;font-family:var(--mono);
-        font-size:12px;color:#3A3830;white-space:nowrap;overflow:hidden;border-top:1px dashed var(--line);}
+  .bodyrow{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px 0 12px;font-family:var(--mono);
+        font-size:12px;line-height:22px;color:#3A3830;white-space:nowrap;border-top:1px dashed var(--line);}
+  .bodyrow .ret{color:var(--sx-key);opacity:.8;}
+  .bodyrow .retval{margin-left:auto;color:var(--mid);padding-left:8px;}
+  /* the value under the box: the cell's own width then never flutters with a float's length */
+  .undval{position:absolute;left:0;top:100%;margin-top:18px;font-family:var(--mono);font-size:11.5px;
+        color:var(--mid);white-space:nowrap;pointer-events:none;padding-left:22px;}
+  /* append an argument: appears on hover at the end of the signature */
+  .addarg{width:15px;height:15px;border:1px solid var(--faint);border-radius:50%;color:var(--mid);
+        font-size:12px;line-height:13px;text-align:center;cursor:pointer;opacity:0;transition:opacity .12s;
+        font-family:var(--mono);flex:none;}
+  .blk:hover .addarg{opacity:1;}
+  .addarg:hover{border-color:var(--ink);color:var(--ink);background:var(--wash);}
 
   /* bodies */
   .slrow{padding:1px 10px 7px;display:flex;align-items:center;}
   .slrow input{flex:1;min-width:0;width:100%;cursor:grab;}
   .codewrap{padding:0 6px 6px;}
-  .autobind{font-family:var(--mono);font-size:11px;line-height:1.6;color:var(--faint);padding:1px 6px 2px;}
-  .autobind b{color:var(--mid);font-weight:500;}
+  /* the variables a wire brings in are code, so they sit inside the code, above your lines */
+  .bindrow{font-family:var(--mono);font-size:11px;line-height:1.62;padding:6px 8px 0;color:var(--sx-num);
+        border-bottom:1px dashed var(--line);margin-bottom:4px;padding-bottom:4px;}
+  .bindrow .tok{color:var(--ink);}
+  /* the answer the cell hands back, on the line that produces it */
+  .coderet{font-family:var(--mono);font-size:11px;line-height:1.62;padding:2px 8px 6px;color:var(--mid);
+        border-top:1px dashed var(--line);margin-top:4px;}
+  .coderet:before{content:"\2192  ";color:var(--faint);}
   /* syntax colours: GitHub Light, because it is the palette people already read all day */
   :root{ --sx-key:#CF222E; --sx-fn:#8250DF; --sx-str:#0A3069; --sx-num:#0550AE; --sx-com:#59636E; --sx-def:#953800; }
   .kw{color:var(--sx-key);} .fn{color:var(--sx-fn);} .st{color:var(--sx-str);}
   .num{color:var(--sx-num);} .cm{color:var(--sx-com);} .df{color:var(--sx-def);}
 
-  .codebox{border:1px solid var(--line);border-radius:4px;background:#F7F6F2;position:relative;overflow:hidden;}
+  .codebox{border:1px solid var(--line);border-radius:4px;background:#F7F6F2;overflow:hidden;}
   .codebox.scroll{overflow:auto;}
+  .codestack{position:relative;}
   /* the highlighted layer and the editable layer share exact metrics and sit on top of each other */
   .codebox pre.hl, .codebox textarea{margin:0;font-family:var(--mono);font-size:11px;line-height:1.62;
         padding:6px 8px;white-space:pre;border:none;letter-spacing:0;tab-size:4;}
@@ -185,8 +230,8 @@
   .ghostin .gh{position:absolute;top:26px;left:0;font-size:10px;color:var(--faint);font-family:var(--mono);white-space:nowrap;}
   /* the ghost input is dimensionally identical to a real cell face, so text never jumps when the box forms */
   .ghostin .gi{font-family:var(--mono);font-size:12.5px;line-height:var(--faceH);height:var(--faceH);
-        border:1px dashed var(--faint);border-radius:var(--radius);background:transparent;color:var(--ink);
-        padding:0 7px;min-width:52px;text-align:center;caret-color:var(--ink);}
+        border:1px solid var(--faint);border-radius:var(--radius);background:var(--card);color:var(--ink);
+        padding:0 7px;min-width:56px;text-align:left;caret-color:var(--live);display:block;}
 
   /* code-layer (the python side of the morph) */
   .codelayer{position:absolute;inset:0;font-family:var(--mono);font-size:11.5px;line-height:1.62;
@@ -265,18 +310,22 @@ const S = {
   settings: {
     portStyle:'synapse', wireStyle:'subway', grid:24, snap:true, dots:true, radius:5,
     guides:false, guideW:11, minW:44, showVals:true,
-    negStyle:'barbulb',        // barbulb | bar | bulb | nc
-    bang:'dot',                // dot | pulse | dash | off
+    negStyle:'seesaw',         // seesaw | barbulb | bar | bulb | nc
+    bang:'small',              // small | dot | pulse | dashed | off
     gateDir:'vertical',        // vertical | horizontal
     argStyle:'inline',         // inline (v0.01 fields on the face) | border (boxes on the top edge)
     argBorder:'always',        // always | hover
     argShow:'swap',            // name | value | swap (name, and the value while you hover the cell)
     portAlign:'left',          // left | center
+    valuePos:'face',           // face | under (under the box, so cell width never flutters)
+    pyModel:'defs',            // defs (one file, cells become defs) | files (a column is a .py)
+    pyLayout:'rows',           // rows | columns
     liveGlow:true, brushing:true, snapWire:true, pyEngine:'mini',
   },
   scene:'hello', nodes:[], edges:[], notes:[], cols:[], zoom:1,
   versions:[], expanded:{},
   sel:null,                    // {kind:'node'|'edge', id} | edge object
+  editing:null,                // id of the cell whose first line is open as text
   brush:null,                  // name currently brushed
   morph:0, morphTarget:0,
   drag:null, pending:null, resize:null, pdrag:null, ghost:null, wdrag:null, snapHint:null,
@@ -560,22 +609,26 @@ function faceParts(n){
     case 'button': return { nm:n.name || 'press' };
     case 'clock':  return { nm:'every', bd:(n.ms/1000)+'s', run:true };
     case 'say':    return { nm:n.name || 'say', bd:n.msg != null ? '"'+n.msg+'"' : '', lv:n.msg == null };
-    case 'watch':  return { nm:n.name || 'watch', lv:true };
+    case 'watch':  return { nm:n.name || 'print', lv:true };
     case 'light':  return { nm:n.name || 'light', light:true };
     case 'send':   return { nm:'send', bd:n.ch };
-    case 'recv':   return { nm:'recv', bd:n.ch };
+    case 'recv':   return { nm:'receive', bd:n.ch };
     case 'term':   return { nm:'terminal' };
   }
   return { nm:n.kind };
 }
 const GATE_W = 44, GATE_VW = 24, LEFT_X = 12;
 
+/* argument fields all sit at the width of a typical number, so nothing jumps as values change */
+const fmtShort = v => typeof v === 'number' && isFinite(v)
+  ? String(Math.round(v*100)/100) : fmt(v);
+let ARG_MIN = 0;
 /* what an argument field shows: its name, or the value the wire is currently putting in it */
 function argValue(n, i){
   const e = S.edges.find(x=>x.t===n.id && x.tp===i); if (!e) return null;
   let v = _memo[e.f] !== undefined ? _memo[e.f] : valueOf(e.f);
   if (e.inv) v = invert(v);
-  const s = fmt(v); return s === '' ? null : s;
+  const s = fmtShort(v); return s === '' ? null : s;
 }
 function argLabel(n, i, a){
   const mode = S.settings.argShow;
@@ -591,13 +644,12 @@ function argBoxes(n){
   const nm = n.name || '';
   let x = PAD + (nm ? Math.ceil(tw(nm, 12.5, 600)) + GAP : 0);
   const out = [];
+  if (!ARG_MIN) ARG_MIN = Math.ceil(tw('-0.04', 11.5)) + 10;
   as.forEach((a,i)=>{
-    const label = argLabel(n, i, a);
-    const v = argValue(n, i);
-    // size to the wider of name and value so nothing jumps when they swap
-    const wide = Math.max(Math.ceil(tw(a, 11.5)), v != null ? Math.ceil(tw(v, 11.5)) : 0);
-    const w = Math.max(16, wide + 10);
-    out.push({ name:a, label, x, w });
+    // width comes from the NAME and a typical number only, never from the live value,
+    // otherwise every slider drag rewidths the field and the wires wobble
+    const w = Math.max(ARG_MIN, Math.ceil(tw(a, 11.5)) + 10);
+    out.push({ name:a, label:argLabel(n, i, a), x, w });
     x += w + 5;
   });
   return out;
@@ -623,11 +675,21 @@ function dims(n){
   if (ab.length) bits.push(ab[ab.length-1].x + ab[ab.length-1].w - ab[0].x);
   if (p.bd)   bits.push(tw(p.bd, 12.5));
   if (p.light) bits.push(13 + GAP + tw('100%', 11));
-  if (p.lv && S.settings.showVals){ const s = fmt(n._live); if (s !== '') bits.push(tw(s, 12.5) + 4); }
+  // the live value is hidden inside the box while the body is folded out: it belongs on the
+  // return line then, not beside the arguments where it reads like one of them
+  const showLive = p.lv && S.settings.showVals && S.settings.valuePos === 'face' && !(ex && (p.row || p.code));
+  // reserve at least a typical number's worth, so the box does not breathe on every recalc
+  if (showLive){ const s = fmtShort(n._live);
+    if (s !== '') bits.push(Math.max(Math.ceil(tw(s, 12.5)), Math.ceil(tw('-0.00', 12.5))) + 12); }
   if (p.run)  bits.push(12);
   w += bits.reduce((a,b)=>a+b, 0) + Math.max(0, bits.length-1)*GAP;
   w = Math.max(w, S.settings.minW, 14 + Math.max(inCount(n), outCount(n))*20);
-  if (ex && p.row) w = Math.max(w, PAD + 5 + Math.ceil(tw(spaced(p.row), 12)) + PAD + 6);
+  // the folded-out line is "return <body>   <answer>", and all of it has to fit
+  if (ex && p.row){
+    const ret = Math.ceil(tw('return ', 12));
+    const ans = S.settings.showVals ? Math.max(Math.ceil(tw(fmtShort(n._live), 12)), Math.ceil(tw('-0.00', 12))) + 14 : 0;
+    w = Math.max(w, 12 + ret + Math.ceil(tw(spaced(p.row), 12)) + ans + 10);
+  }
   if (ex){
     if (n.kind === 'cell' && n.mode === 'code') w = Math.max(w, n.wide || 208);
     if (n.kind === 'term') w = Math.max(w, 300);
@@ -641,7 +703,8 @@ function dims(n){
     if (n.ui === 'slider') h += 24;
     else if (n.kind === 'cell' && n.mode === 'code'){
       const bl = bindLines(n).length, cl = codeLines(n);
-      h += (bl ? bl*17 + 3 : 0) + Math.min(cl, n.maxLines || 99)*17.8 + 18;
+      h += (bl ? bl*17.8 + 12 : 0) + Math.min(cl, n.maxLines || 99)*17.8 + 18
+         + (S.settings.showVals ? 22 : 0);
     }
     else if (n.kind === 'light') h += 12;
     else if (n.kind === 'term') h += 134;
@@ -649,6 +712,44 @@ function dims(n){
   return { w, h:Math.round(h) };
 }
 const codeLines = n => String(n.body||'').split('\n').length;
+/* the text a cell would be typed as: this is what double-click hands back to you */
+function sigText(n){
+  if (n.kind === 'gate') return 'gate ' + n.body;
+  if (n.kind === 'button') return 'button ' + (n.name || 'press');
+  if (n.kind === 'say') return 'say ' + (n.msg || '');
+  if (n.kind === 'send' || n.kind === 'recv') return n.kind + ' ' + n.ch;
+  if (n.kind !== 'cell') return (n.name || n.kind);
+  const as = argsOf(n);
+  if (as.length) return (n.name || 'f') + ' ' + as.join(' ');
+  if (n.mode === 'lit') return (n.name ? n.name + ' ' : '') + n.body;
+  return (n.name || 'f') + ' ' + n.body;
+}
+/* re-read an edited first line back into the cell, keeping its wires where the names line up */
+function applySig(n, text){
+  const s = String(text).trim(); if (!s) return;
+  let m;
+  if (n.kind === 'gate'){ n.body = spaced(s.replace(/^gate\s+/, '')); return; }
+  if (n.kind === 'button'){ n.name = sanitize(s.replace(/^button\s+/, '')) || 'press'; return; }
+  if (n.kind === 'say'){ n.msg = s.replace(/^say\s+/, ''); return; }
+  if (n.kind === 'send' || n.kind === 'recv'){ n.ch = sanitize(s.replace(/^\w+\s+/, '')) || 'ping'; return; }
+  if ((m = s.match(/^([A-Za-z_]\w*)((?:\s+[A-Za-z_]\w*)*)\s*$/))){
+    // name followed by bare identifiers: a def line. arguments follow the words you typed.
+    const args = m[2].trim() ? m[2].trim().split(/\s+/) : [];
+    n.name = m[1];
+    if (args.length){ n.args = args; if (n.mode === 'lit') { n.mode = 'expr'; n.body = n.body || args[0]; } }
+    else if (n.mode !== 'code') { n.args = []; }
+    return;
+  }
+  if ((m = s.match(/^([A-Za-z_]\w*)\s*[= ]\s*(.+)$/))){
+    n.name = m[1];
+    const body = m[2].trim();
+    const isLit = /^-?\d*\.?\d+$/.test(body) || /^(True|False|None)$/.test(body) || /^["'].*["']$/.test(body);
+    n.mode = isLit ? 'lit' : (n.mode === 'code' ? 'code' : 'expr');
+    n.body = isLit ? body : spaced(body);
+    return;
+  }
+  n.body = s;
+}
 function bindLines(n){
   // a wire into an argument IS the binding. show it as the python it becomes.
   const out = [];
@@ -795,8 +896,9 @@ function wirePath(x1,y1,x2,y2,style,lane){
 function edgeValue(e){ const v = _memo[e.f]; return typeof v === 'number' ? v : null; }
 function edgeStyle(e){
   const v = edgeValue(e);
+  // a fat wire must stay centred on the dots it joins, so it grows symmetrically about the axis
   let width = 1.4, op = .85, dash = null;
-  if (S.settings.wireWeight && v !== null) width = clamp(0.9 + Math.abs(v)*1.5, 0.9, 5.5);
+  if (S.settings.wireWeight && v !== null) width = clamp(0.9 + Math.abs(v)*1.5, 0.9, 2*AXON_R - 0.6);
   const f = nodeById(e.f);
   if (f && f.kind === 'gate' && f._open === false){ op = .35; dash = '3 5'; }
   if (S.brush && brushHit(e)) return { stroke:'var(--live)', width:Math.max(width,2), op:1, dash };
@@ -825,6 +927,19 @@ function negGlyph(kind, x, y, ang, stroke){
   if (kind === 'bar')    return bar(-8, 5.5, 2.2);
   if (kind === 'bulb')   return bulb(-9);
   if (kind === 'barbulb')return bulb(-15) + bar(-8, 5.5, 2.2);
+  if (kind === 'seesaw'){
+    // a mechanical inverter: the signal lands on one end of a beam, that end goes down,
+    // and the far end lifts. a spring under the free end says it rests closed.
+    const P = (d,o)=>at(d,o);
+    const piv = P(-11, 0);
+    const lo  = P(-8, -7), hi = P(-14, 7);          // loaded end down, far end lifted
+    const sp1 = P(-12.5, 7), sp2 = P(-15.5, 7);
+    let g = '<line x1="'+lo[0]+'" y1="'+lo[1]+'" x2="'+hi[0]+'" y2="'+hi[1]+'" stroke="'+stroke+'" stroke-width="2.2" stroke-linecap="round"/>'
+          + '<path d="M'+(piv[0]-3.4)+','+(piv[1]+3.2)+' L'+piv[0]+','+piv[1]+' L'+(piv[0]+3.4)+','+(piv[1]+3.2)+' Z" fill="'+stroke+'"/>';
+    // the little spring holding the far end up
+    g += '<path d="M'+sp1[0]+','+(sp1[1])+' l-1.4,1.6 l2.8,1.6 l-2.8,1.6 l1.4,1.6" fill="none" stroke="'+stroke+'" stroke-width="1" opacity=".8"/>';
+    return g + bar(-2.5, 5.5, 2.2);                 // and the bar at the end, by convention
+  }
   if (kind === 'nc'){    // ladder-logic normally-closed contact
     const a = at(-16,-6.5), b = at(-7,6.5);
     return bar(-16, 6, 1.8) + bar(-7, 6, 1.8) +
@@ -852,14 +967,11 @@ function renderWires(){
     // wires always arrive vertically into a synapse, so the glyph points down the wire
     if (ng) svg += negGlyph(ng, i.x, i.y, Math.PI/2, selected ? 'var(--live)' : st.stroke);
     if (selected){
+      // one control only: delete. flipping to inhibit is the i key, which the hint line says.
       const mx = (o.x+i.x)/2, my = (o.y+i.y)/2;
       svg += '<g data-edgex="'+key+'" style="cursor:pointer">'+
-        '<circle cx="'+(mx-11)+'" cy="'+my+'" r="9" fill="var(--card)" stroke="var(--live)" stroke-width="1.4"/>'+
-        '<path d="M'+(mx-14)+','+(my-3)+' l6,6 M'+(mx-8)+','+(my-3)+' l-6,6" stroke="var(--live)" stroke-width="1.5" stroke-linecap="round"/>'+
-        '<g data-edgeinv="1"><circle cx="'+(mx+11)+'" cy="'+my+'" r="9" fill="var(--card)" stroke="var(--live)" stroke-width="1.4"/>'+
-        '<path d="M'+(mx+6)+','+my+' h10" stroke="var(--live)" stroke-width="2" stroke-linecap="round"/>'+
-        (e.inv ? '' : '<path d="M'+(mx+11)+','+(my-5)+' v10" stroke="var(--live)" stroke-width="2" stroke-linecap="round"/>')+
-        '</g></g>';
+        '<circle cx="'+mx+'" cy="'+my+'" r="9" fill="var(--card)" stroke="var(--live)" stroke-width="1.4"/>'+
+        '<path d="M'+(mx-3)+','+(my-3)+' l6,6 M'+(mx+3)+','+(my-3)+' l-6,6" stroke="var(--live)" stroke-width="1.5" stroke-linecap="round"/></g>';
     }
     hit += '<path data-hit="'+key+'" d="'+d+'" fill="none" stroke="transparent" stroke-width="12"/>';
   });
@@ -873,12 +985,27 @@ function renderWires(){
 /* ---------- bang: a real bit travelling the wire ---------- */
 const _pulses = [];
 let _live_edges = {}, _rafOn = false;
+const PULSE_MS = 150;                        // fast: the wire lights at once, the bit just catches up
 function firePulse(e, delay){
   if (S.settings.bang === 'off') return;
   const key = edgeKey(e);
-  _pulses.push({ key, t0: performance.now() + (delay||0), dur: 340 });
-  _live_edges[key] = true;
+  _pulses.push({ key, t0: performance.now() + (delay||0), dur: PULSE_MS });
+  _live_edges[key] = true;                   // light the wire immediately, before the dot moves
+  if (S.settings.liveGlow) renderWires();
   if (!_rafOn){ _rafOn = true; requestAnimationFrame(tickPulses); }
+}
+/* a slider being dragged is a stream of events, so it streams dots, throttled to the frame rate */
+let _streamAt = 0;
+function streamFrom(id){
+  const now = performance.now();
+  if (now - _streamAt < 90) return;
+  _streamAt = now;
+  outEdges(id).forEach(e=>{
+    const src = nodeById(e.f);
+    if (src && src.kind === 'gate' && src._open === false) return;
+    firePulse(e, 0);
+    const t = nodeById(e.t); if (t) setTimeout(()=>streamFrom(t.id), PULSE_MS);
+  });
 }
 function tickPulses(now){
   const g = $('pulses');
@@ -893,13 +1020,19 @@ function tickPulses(now){
     const path = document.querySelector('[data-edge="'+p.key+'"]');
     if (!path) { _pulses.splice(i,1); continue; }
     const L = path.getTotalLength(), pt = path.getPointAtLength(L * t);
-    if (S.settings.bang === 'dot')
+    const b = S.settings.bang;
+    if (b === 'small')
+      html += '<circle cx="'+pt.x+'" cy="'+pt.y+'" r="3" fill="var(--ink)"/>';
+    else if (b === 'dot')
       html += '<circle cx="'+pt.x+'" cy="'+pt.y+'" r="4.2" fill="var(--live)"/>' +
               '<circle cx="'+pt.x+'" cy="'+pt.y+'" r="'+(4.2 + 7*(1-Math.abs(0.5-t)*2))+'" fill="var(--live)" opacity=".18"/>';
-    else if (S.settings.bang === 'pulse')
+    else if (b === 'pulse')
       html += '<circle cx="'+pt.x+'" cy="'+pt.y+'" r="'+(3+9*t)+'" fill="none" stroke="var(--live)" stroke-width="1.6" opacity="'+(1-t)+'"/>';
-    else if (S.settings.bang === 'dash')
-      html += '<circle cx="'+pt.x+'" cy="'+pt.y+'" r="3" fill="var(--ink)"/>';
+    else if (b === 'dashed'){
+      const seg = Math.max(14, L*0.22), off = -(t*L*1.6 % 28);
+      html += '<path d="'+path.getAttribute('d')+'" fill="none" stroke="var(--live)" stroke-width="2.4" '+
+              'stroke-dasharray="'+seg+' '+seg+'" stroke-dashoffset="'+off+'" opacity=".85"/>';
+    }
   }
   g.innerHTML = html;
   const changed = Object.keys(nextLive).join() !== Object.keys(_live_edges).join();
@@ -917,6 +1050,7 @@ function bang(id, depth){
     firePulse(e, 0);
     setTimeout(()=>{
       flashBlock(t.id);
+      void 0;
       if (t.kind === 'say') toast(t, t.msg != null ? t.msg : fmt(valueOf(t.id)));
       else if (t.kind === 'send') S.nodes.filter(x=>x.kind==='recv' && x.ch===t.ch).forEach(r=>{ flashBlock(r.id); bang(r.id, d+1); });
       else if (t.kind === 'cell' && t.mode === 'lit'){
@@ -926,7 +1060,7 @@ function bang(id, depth){
       }
       else if (t.kind === 'gate'){ resetEval(); valueOf(t.id); if (t._open !== false) bang(t.id, d+1); }
       else bang(t.id, d+1);
-    }, 340);
+    }, PULSE_MS);
   });
 }
 function flashBlock(id){
@@ -1005,12 +1139,31 @@ function subst(body, n){
   });
   return s;
 }
+/* ---------- the scoping rule ----------
+   A cell with arguments is a def: its arguments are local to it, and nothing inside it leaks.
+   A cell without arguments is a plain binding at the top level of one file, and THAT name is
+   what every other cell sees. So y in one column and y in another are the same y, because
+   there is only ever one file. Columns are a way of arranging the page, not a way of scoping.
+   Set python model to "files" in settings to see the same graph split per column instead.     */
 function pyOf(n){
   const nm = sanitize(n.name || n.kind);
+  const defs = S.settings.pyModel === 'defs';
   switch (n.kind){
     case 'cell': {
       if (n.mode === 'lit')  return nm + ' = ' + String(n.body).trim();
-      if (n.mode === 'expr') return nm + ' = ' + subst(n.body, n);
+      if (n.mode === 'expr'){
+        if (defs && argsOf(n).length){
+          // the function that makes it is make_foo; the value it made is foo. no shadowing,
+          // and a reader can see at a glance which is the recipe and which is the result.
+          const call = argsOf(n).map((a,i)=>{
+            const e = S.edges.find(x=>x.t===n.id && x.tp===i), src = e && nodeById(e.f);
+            return (e && e.inv ? invPrefix(src) : '') + (src ? sanitize(src.name||'x') : a);
+          }).join(', ');
+          return 'def make_' + nm + '(' + argsOf(n).join(', ') + '):\n    return ' + spaced(n.body) +
+                 '\n\n' + nm + ' = make_' + nm + '(' + call + ')';
+        }
+        return nm + ' = ' + subst(n.body, n);
+      }
       const lines = [];
       bindLines(n).forEach(b=>{ lines.push(sanitize(b.arg) + ' = ' + (b.inv?'-':'') + sanitize(b.src.name || 'x')); });
       String(n.body||'').split('\n').forEach(l=>{
@@ -1069,11 +1222,13 @@ function pyHighlight(src){
     else if (m[4]) out += '<span class="num">' + esc(t) + '</span>';
     else if (m[5]){
       const after = s.slice(m.index + t.length);
+      // identifiers carry data-tok so hovering a name lights it up in the python view too
+      const tok = ' data-tok="' + esc(t) + '"';
       if (PY_KW.test(t))      out += '<span class="kw">' + esc(t) + '</span>';
       else if (PY_FN.test(t)) out += '<span class="fn">' + esc(t) + '</span>';
       else if (/^\s*\(/.test(after) || /\bdef\s+$/.test(s.slice(0, m.index)))
-                              out += '<span class="df">' + esc(t) + '</span>';
-      else                    out += esc(t);
+                              out += '<span class="df tok"' + tok + '>' + esc(t) + '</span>';
+      else                    out += '<span class="tok"' + tok + '>' + esc(t) + '</span>';
     }
     else out += esc(t);
     i = m.index + t.length;
@@ -1101,19 +1256,29 @@ function columns(){
 const LH = 18.6;
 function codeLayout(){
   const cols = columns();
-  const gapX = 20, padX = 34, padY = 74;
-  let x = padX; const out = { nodes:{}, cols:[] };
-  cols.forEach(c=>{
+  const gapX = 22, gapY = 34, padX = 34, padY = 74;
+  // how wide the viewport is, so the columns can wrap into rows instead of running off screen
+  const avail = Math.max(560, (wrap ? wrap.clientWidth : 1100) / (S.zoom || 1) - padX*2);
+  const measured = cols.map(c=>{
     let wide = 190;
     c.nodes.forEach(n=>{ String(pyOf(n)).split('\n').forEach(l=>{ wide = Math.max(wide, tw(l, 11.5) + 26); }); });
-    wide = Math.min(wide, 420);
-    let y = padY;
+    return Math.min(Math.max(wide, 200), 460);
+  });
+  const out = { nodes:{}, cols:[] };
+  let x = padX, rowTop = padY, rowBottom = padY;
+  cols.forEach((c,ci)=>{
+    const wide = measured[ci];
+    if (S.settings.pyLayout === 'rows' && ci > 0 && x + wide > padX + avail){
+      x = padX; rowTop = rowBottom + gapY; rowBottom = rowTop;    // wrap to the next row
+    }
+    let y = rowTop;
     c.nodes.forEach(n=>{
       const ls = String(pyOf(n)).split('\n').length;
       out.nodes[n.id] = { x, y, w:wide, h: ls*LH + 6 };
       y += ls*LH + 6;
     });
-    out.cols.push({ x, y0: padY, y1: y, w: wide, name: c.name });
+    out.cols.push({ x, y0: rowTop, y1: y, w: wide, name: c.name });
+    rowBottom = Math.max(rowBottom, y);
     x += wide + gapX;
   });
   return out;
@@ -1129,6 +1294,15 @@ function blockHtml(n){
   const ab = argBoxes(n);
   let inner = '<div class="vizlayer" data-viz="'+n.id+'">';
 
+  /* double-click turns the whole first line back into the text you typed, which is the only
+     honest way to rename: you edit the source, not a widget. */
+  if (S.editing === n.id){
+    inner += '<div class="face left"><input class="sigedit" data-sigedit="'+n.id+'" spellcheck="false" value="'+esc(sigText(n))+'"></div>';
+    if (ex && p.row) inner += '<div class="bodyrow"><span class="ret">return</span><span class="bd">'+tokenize(spaced(p.row))+'</span></div>';
+    inner += '</div><div class="codelayer" data-code-layer="'+n.id+'" style="opacity:0;"></div>';
+    return '<div class="blk sel" data-blk="'+n.id+'" style="left:'+n.x+'px;top:'+n.y+'px;width:'+d.w+'px;height:'+d.h+'px;">'+inner+'</div>';
+  }
+
   /* face: one aligned monospace line. a cell with arguments reads as its signature. */
   const bare = S.settings.argBorder === 'hover' ? ' bare' : '';
   const argf = (b,i)=> '<span class="argf'+bare+'" data-argname="'+esc(b.name)+'" data-arg="'+n.id+':'+i+'" '+
@@ -1141,25 +1315,34 @@ function blockHtml(n){
   if (p.edit) inner += '<span class="bd" data-edit="'+n.id+'" contenteditable="true" spellcheck="false">'+
                        (n.mode === 'lit' ? esc(String(n.body)) : tokenize(spaced(n.body)))+'</span>';
   else if (p.bd) inner += '<span class="bd">'+esc(p.bd)+'</span>';
+  if (inline && ab.length && !p.gate)
+    inner += '<span class="addarg" data-addarg="'+n.id+'" title="add an argument">+</span>';
   if (p.light) inner += '<span class="lightdot" data-light="'+n.id+'"></span><span class="lv" data-lightpct="'+n.id+'"></span>';
-  if (p.lv && S.settings.showVals) inner += '<span class="lv'+((p.bd||p.code||p.sig)?' div':'')+'" data-live="'+n.id+'">'+esc(fmt(n._live))+'</span>';
+  const showLive = p.lv && S.settings.showVals && S.settings.valuePos === 'face' && !(ex && (p.row || p.code));
+  if (showLive) inner += '<span class="lv'+((p.bd||p.code||p.sig)?' div':'')+'" data-live="'+n.id+'">'+esc(fmtShort(n._live))+'</span>';
   if (p.run)  inner += '<span class="lv" data-clock="'+n.id+'" style="cursor:pointer;">'+(n.on?'stop':'run')+'</span>';
   inner += '</div>';
 
   /* legacy option: the same fields straddling the top edge, with a tie down to each */
   if (!inline && ab.length){
-    inner += '<div class="args">'+ab.map((b,i)=>
-      '<div class="argbox" data-argname="'+esc(b.name)+'" data-arg="'+n.id+':'+i+'" contenteditable="true" '+
-      'spellcheck="false" style="left:'+b.x+'px;width:'+b.w+'px;">'+esc(b.label)+'</div>').join('')+'</div>';
+    inner += '<div class="args">'+ab.map((b,i)=>{
+      const v = argValue(n, i);
+      return '<div class="argbox" data-argname="'+esc(b.name)+'" data-arg="'+n.id+':'+i+'" contenteditable="true" '+
+        'spellcheck="false" style="left:'+b.x+'px;width:'+b.w+'px;">'+esc(b.name)+'</div>'+
+        '<div class="argval" style="left:'+b.x+'px;width:'+b.w+'px;">'+esc(v == null ? '' : v)+'</div>';
+    }).join('')+'</div>';
   }
   /* a hairline from each synapse stem down onto the field it fills in */
   if (inline && ab.length) inner += ab.map(b=>
     '<span class="argtie" style="left:'+Math.round(b.x + b.w/2)+'px;top:0;height:5px;"></span>').join('');
 
-  /* the body, folded out under the signature */
+  /* the body, folded out under the signature, with the answer on the line that produces it */
   if (ex && p.row)
-    inner += '<div class="bodyrow"><span class="bd" data-edit="'+n.id+'" contenteditable="true" spellcheck="false">'+
-             tokenize(spaced(p.row))+'</span></div>';
+    inner += '<div class="bodyrow"><span class="ret">return</span>'+
+             '<span class="bd" data-edit="'+n.id+'" contenteditable="true" spellcheck="false">'+
+             tokenize(spaced(p.row))+'</span>'+
+             (S.settings.showVals ? '<span class="retval" data-live="'+n.id+'">'+esc(fmtShort(n._live))+'</span>' : '')+
+             '</div>';
 
   /* bodies */
   if (ex && n.ui === 'slider')
@@ -1168,14 +1351,20 @@ function blockHtml(n){
     inner += '<div class="meter"><i data-meter="'+n.id+'"></i></div>';
   if (ex && n.kind === 'cell' && n.mode === 'code'){
     const bl = bindLines(n);
-    inner += '<div class="codewrap">';
-    if (bl.length) inner += '<div class="autobind" data-bind-of="'+n.id+'">'+bl.map(b=>
-      '<div><b data-tok="'+esc(sanitize(b.arg))+'" class="tok">'+esc(b.arg)+'</b> = <span class="val">'+esc(fmt(valueOf(b.edge.f)))+'</span></div>').join('')+'</div>';
     const scroll = n.maxLines && codeLines(n) > n.maxLines;
-    inner += '<div class="codebox'+(scroll?' scroll':'')+'"'+(scroll?' style="max-height:'+(n.maxLines*17.8+12)+'px"':'')+'>'+
+    inner += '<div class="codewrap">';
+    inner += '<div class="codebox'+(scroll?' scroll':'')+'"'+(scroll?' style="max-height:'+(n.maxLines*17.8+12)+'px"':'')+'>';
+    // whatever is wired in arrives as a variable, and that IS code, so it lives in the code
+    if (bl.length) inner += '<div class="bindrow" data-bind-of="'+n.id+'">'+bl.map(b=>
+      '<span class="tok" data-tok="'+esc(sanitize(b.arg))+'">'+esc(b.arg)+'</span>'+
+      ' = <span class="val num">'+esc(fmtShort(valueOf(b.edge.f)))+'</span>'+
+      '<span class="cm">   # from '+esc(b.src.name || b.src.kind)+'</span>').join('<br>')+'</div>';
+    inner += '<div class="codestack">'+
       '<div class="ptr" data-ptr="'+n.id+'"></div>'+
       '<pre class="hl" data-hl="'+n.id+'" aria-hidden="true">'+pyHighlight(n.body||'')+'</pre>'+
-      '<textarea data-code="'+n.id+'" rows="'+codeLines(n)+'" spellcheck="false" wrap="off">'+esc(n.body||'')+'</textarea></div></div>';
+      '<textarea data-code="'+n.id+'" rows="'+codeLines(n)+'" spellcheck="false" wrap="off">'+esc(n.body||'')+'</textarea></div>';
+    if (S.settings.showVals) inner += '<div class="coderet" data-live="'+n.id+'">' + esc(fmtShort(n._live)) + '</div>';
+    inner += '</div></div>';
   }
   if (ex && n.kind === 'term'){
     inner += '<div class="termbox" data-termbox="'+n.id+'">'+(n.lines||['codon 0.03. no walls: this is the same shell.','type help']).map(l=>'<div>'+esc(l)+'</div>').join('')+
@@ -1198,10 +1387,16 @@ function blockHtml(n){
 
   const chev = canEx ? '<span class="chev" data-chev="'+n.id+'">'+(ex?'\u25BE':'\u25B8')+'</span>' : '';
   const cmt = n.note ? '<span class="cmt"># '+esc(n.note)+'</span>' : '';
-  const x = '<span class="xbtn" data-del="'+n.id+'" title="remove (or select and press delete)">\u00D7</span>';
+  // things you cannot double-click into (a button fires instead) get an explicit edit badge
+  const editable = n.kind === 'button' || n.kind === 'clock' || n.kind === 'say' || n.kind === 'send' || n.kind === 'recv';
+  const chrome = '<span class="chrome">'+
+    (editable ? '<span data-editbadge="'+n.id+'" title="rename">\u270E</span>' : '')+
+    '<span data-del="'+n.id+'" title="remove (or select and press delete)">\u00D7</span></span>';
+  const under = (S.settings.valuePos === 'under' && p.lv && S.settings.showVals)
+    ? '<span class="undval" data-live="'+n.id+'">'+esc(fmtShort(n._live))+'</span>' : '';
   const sel = S.sel && S.sel.kind === 'node' && S.sel.id === n.id ? ' sel' : '';
   return '<div class="blk'+(heavy?' heavy':'')+sel+'" data-blk="'+n.id+'" style="left:'+n.x+'px;top:'+n.y+'px;width:'+d.w+'px;height:'+d.h+'px;">'+
-    chev + x + inner + cmt + '<span class="resz" data-resz="'+n.id+'"></span></div>';
+    chev + chrome + inner + cmt + under + '<span class="resz" data-resz="'+n.id+'"></span></div>';
 }
 
 function render(){
@@ -1211,7 +1406,9 @@ function render(){
   $('guides').style.background = S.settings.guides
     ? 'repeating-linear-gradient(to right, rgba(30,102,200,.06) 0, rgba(30,102,200,.06) 1.5px, transparent 1.5px, transparent '+(S.settings.guideW*G())+'px)' : 'none';
   resetEval(); S.nodes.forEach(n=>{ n._live = valueOf(n.id); });
-  $('notes').innerHTML = S.notes.map(t=>'<div class="note" style="left:'+t.x+'px;top:'+t.y+'px;">'+esc(t.text)+'</div>').join('');
+  $('notes').innerHTML = S.notes.map((t,i)=>
+    '<div class="note" data-note="'+i+'" style="left:'+t.x+'px;top:'+t.y+'px;width:'+(t.w||230)+'px;">'+
+    esc(t.text)+'<span class="ngrip" data-ngrip="'+i+'"></span></div>').join('');
   $('blocks').innerHTML = S.nodes.map(blockHtml).join('');
   renderScenetabs(); renderPalette(); renderVmenu(); renderDrawer();
   renderLive(); syncClocks(); applyMorph(); applyBrush();
@@ -1295,6 +1492,7 @@ function applyMorph(){
     if (v) v.style.opacity = String(clamp(1 - e*1.7, 0, 1));
     if (v) v.style.pointerEvents = m > .4 ? 'none' : '';
     if (k) k.style.opacity = String(clamp((e-0.30)*2.2, 0, 1));
+    if (k) k.style.pointerEvents = m > .5 ? 'auto' : 'none';   // so names stay brushable in python
     const ch = el.querySelector('.chev'); if (ch) ch.style.opacity = String(clamp(1 - m*2.4, 0, 1));
     const xb = el.querySelector('.xbtn'); if (xb) xb.style.display = m > .3 ? 'none' : '';
   });
@@ -1318,12 +1516,12 @@ function scenePlay(){
   return {
     cols:['hello','gate','math','state','code','channel'],
     notes:[
-      {x:26,  y:16,  text:'three atoms. a value is not one of\nthem: it is a cell that has\nfinished computing.'},
-      {x:314, y:16,  text:'the gate: the only conditional.\na real switch. click it to throw\nit by hand.'},
-      {x:626, y:16,  text:'hover any name and everywhere\nit lives lights up at once.'},
-      {x:26,  y:416, text:'the register: a value on a cycle.\ninc finds count BY NAME, no ink.'},
-      {x:626, y:416, text:'a cell reads as its def line: the\nname, then its arguments as fields.\nwire into one and that wire IS the\nsubstitution of the argument.'},
-      {x:938, y:16,  text:'send and recv: the same wire,\nwith the ink left off.'},
+      {x:24,  y:16,  w:238, text:'Press the button. A dot runs down the wire, and whatever it reaches happens. That dot is one event.'},
+      {x:312, y:16,  w:250, text:'A gate is a switch. Drag the temperature past 72 and the switch closes, so the fan gets power. Click the switch to throw it by hand.'},
+      {x:624, y:16,  w:262, text:'Boxes are cells. This one is called add, it takes a and b, and it works out a + b. Drag the two sliders and watch the answer change. Hover a name to see everywhere it is used.'},
+      {x:24,  y:412, w:238, text:'A cell can feed itself. Press tick and count goes up by one. That is all a counter is.'},
+      {x:624, y:412, w:262, text:'Need more than one line? Open the cell and write real Python inside. Whatever you wire in shows up as a variable you can use.'},
+      {x:936, y:16,  w:214, text:'Send and receive are the same as a wire, just without drawing the line. Handy when a wire would cross the whole page.'},
     ],
     nodes:[
       {id:'btn1', kind:'button', name:'press', x:24, y:72, noIn:true, col:'hello'},
@@ -1336,7 +1534,7 @@ function scenePlay(){
       C('a','a','lit','0.42', 624, 72, {ui:'slider', min:0, max:1, step:0.01, col:'math'}),
       C('b','b','lit','0.13', 792, 72, {ui:'slider', min:0, max:1, step:0.01, col:'math'}),
       C('add','add','expr','a + b', 624, 216, {args:['a','b'], col:'math'}),
-      {id:'w1', kind:'watch', name:'watch', x:624, y:336, hideArgs:true, col:'math'},
+      {id:'w1', kind:'watch', name:'print', x:624, y:336, hideArgs:true, col:'math'},
 
       {id:'tick', kind:'button', name:'tick', x:24, y:480, noIn:true, col:'state'},
       C('inc','inc','expr','count + 1', 24, 576, {args:[], col:'state'}),
@@ -1344,7 +1542,7 @@ function scenePlay(){
 
       C('fan','fan','lit','42', 624, 480, {col:'code'}),
       C('spin','spin','code','half = fan / 2\nreturn half', 624, 600, {args:['fan'], col:'code'}),
-      {id:'w2', kind:'watch', name:'watch', x:624, y:744, hideArgs:true, col:'code'},
+      {id:'w2', kind:'watch', name:'print', x:624, y:744, hideArgs:true, col:'code'},
 
       {id:'btn2', kind:'button', name:'press', x:936, y:72, noIn:true, col:'channel'},
       {id:'snd', kind:'send', ch:'ping', x:936, y:192, hideArgs:true, col:'channel'},
@@ -1469,7 +1667,6 @@ const SCENES = {
   net:   { label:'tiny net',   make:sceneNet },
   gene:  { label:'gene net',   make:sceneGene },
   gpt:   { label:'microGPT',   make:()=>sceneGpt() },
-  old:   { label:'net v0.02',  make:sceneNetOld },
 };
 function loadScene(key){
   const sc = SCENES[key].make();
@@ -1480,17 +1677,21 @@ function loadScene(key){
   S.expanded = sc.expanded || {};
   S.settings.wireWeight = !!(sc.settings && sc.settings.wireWeight);
   if (sc.settings) Object.assign(S.settings, sc.settings);
-  S.pending = S.drag = S.ghost = S.sel = null;
+  S.pending = S.drag = S.ghost = S.sel = S.editing = null;
+  S.fit = !!sc.fit;
   setZoom(sc.zoom || 1);
   render();
+  if (S.fit) fitToWidth();
   const w = $('canvasWrap'); if (w) w.scrollTo(0,0);
 }
 
 /* ---------- text -> cell. everything here is typeable. ---------- */
 function spawnFromText(t, x, y){
-  const src = String(t).trim(); if (!src) return null;
+  const src = String(t).trim();
   const at = { x:snap(x), y:snap(y) };
   const add = n => { const id = uid(); S.nodes.push(Object.assign({id, kind:'cell', mode:'lit'}, n, at)); return id; };
+  // an empty cell: a box with a cursor in it, a socket above and an axon below. type to fill it.
+  if (!src){ const id = add({kind:'cell', mode:'lit', name:'', body:''}); render(); openSig(id, true); return id; }
   let m, id = null;
   const head = src.split(/\s+/)[0].toLowerCase();
 
@@ -1498,9 +1699,15 @@ function spawnFromText(t, x, y){
   else if (head === 'button')id = add({kind:'button', name:src.split(/\s+/)[1] || 'press', noIn:true});
   else if (head === 'clock') id = add({kind:'clock', ms:(parseFloat(src.split(/\s+/)[1])||1)*1000, on:false, noIn:true});
   else if (head === 'say')   id = add({kind:'say', name:'say', msg:src.slice(3).trim() || 'hello, world', hideArgs:true});
-  else if (head === 'watch') id = add({kind:'watch', name:'watch', hideArgs:true});
+  else if (head === 'print' || head === 'watch') id = add({kind:'watch', name:'print', hideArgs:true});
   else if (head === 'light') id = add({kind:'light', name:src.split(/\s+/)[1] || 'light', hideArgs:true});
-  else if (head === 'send' || head === 'recv') id = add({kind:head, ch:src.split(/\s+/)[1] || 'ping', hideArgs:head==='send', noIn:head==='recv'});
+  else if (head === 'loop'){
+    id = add({kind:'cell', mode:'code', name:'loop', args:['n'],
+      body:'total = 0\nfor i in range(n):\n    total = total + i\nreturn total'});
+    S.expanded[id] = true;
+  }
+  else if (head === 'send') id = add({kind:'send', ch:src.split(/\s+/)[1] || 'ping', hideArgs:true});
+  else if (head === 'receive' || head === 'recv') id = add({kind:'recv', ch:src.split(/\s+/)[1] || 'ping', noIn:true});
   else if (head === 'terminal' || head === 'term'){ id = add({kind:'term', name:'terminal', noIn:true, noOut:true}); S.expanded[id] = true; }
   else if (head === 'slider'){ const w = src.split(/\s+/);
     id = add({name:w[1] || 't', mode:'lit', body:w[2] || '0.5', ui:'slider', min:-1, max:1, step:0.01}); S.expanded[id] = true; }
@@ -1776,31 +1983,30 @@ for sample_idx in range(20):
     print(f"sample {sample_idx+1:2d}: {''.join(sample)}")`,
 };
 function sceneGpt(){
-  const cell = (id,name,src,x,y,maxL,col) => C(id,name,'code',src,x,y,{args:[], maxLines:maxL, wide:330, col, noEval:true});
+  const cell = (id,name,src,x,y,maxL,col) => C(id,name,'code',src,x,y,{args:[], maxLines:maxL, wide:318, col, noEval:true});
   return {
-    zoom: 0.6,
-    cols:['data','engine','model','train','sample'],
+    fit: true,                       // scale so the whole program fills the width on any screen
+    cols:['dataset','tokenizer','value','helpers','parameters','gpt','train','sample'],
     notes:[
-      {x:26, y:22, text:'karpathy\'s microGPT, whole, on one screen. eight cells, five columns, about 250 lines.\nthe column is the file, the cell is the block, and the cell face is the def line.\ndrawn wires only ever run downhill. a link that would have to climb back up a column is a\nname reference instead, exactly the way one .py file reaches another: a wire with no ink.\npress run: the lit cell is the function executing, the bar inside it is the line it is on.'},
+      {x:26, y:24, w:1100, text:'Karpathy\'s microGPT, the whole thing, on one screen: eight blocks, about 250 lines, nothing hidden or scrolled. Press run and the block that is executing lights up, with a bar walking the line it is on. Drag the slider at the top right and the same program becomes plain Python.'},
     ],
     nodes:[
-      cell('d1','dataset',   GPT_SRC.dataset,    24, 168, 15, 'data'),
-      cell('d2','tokenizer', GPT_SRC.tokenizer,  24, 528, 14, 'data'),
-      cell('d3','Value',     GPT_SRC.value,     384, 168, 27, 'engine'),
-      cell('d4','helpers',   GPT_SRC.helpers,   384, 744, 17, 'engine'),
-      cell('d5','parameters',GPT_SRC.params,    744, 168, 20, 'model'),
-      cell('d6','gpt',       GPT_SRC.gpt,      1104, 168, 33, 'model'),
-      cell('d7','train',     GPT_SRC.train,    1464, 168, 26, 'train'),
-      cell('d8','sample',    GPT_SRC.sample,   1464, 720, 22, 'sample'),
-      {id:'go', kind:'button', name:'run', x:1464, y:96, noIn:true, col:'train'},
+      // one column per block, every block open to its full length. side by side rather than
+      // stacked, because the limit on how big the text can be is the tallest column.
+      cell('d1','dataset',   GPT_SRC.dataset,    24, 132, 99, 'dataset'),
+      cell('d2','tokenizer', GPT_SRC.tokenizer, 336, 132, 99, 'tokenizer'),
+      cell('d3','Value',     GPT_SRC.value,     648, 132, 99, 'value'),
+      cell('d4','helpers',   GPT_SRC.helpers,   960, 132, 99, 'helpers'),
+      cell('d5','parameters',GPT_SRC.params,   1272, 132, 99, 'parameters'),
+      cell('d6','gpt',       GPT_SRC.gpt,      1584, 132, 99, 'gpt'),
+      cell('d7','train',     GPT_SRC.train,    1896, 132, 99, 'train'),
+      cell('d8','sample',    GPT_SRC.sample,   2208, 132, 99, 'sample'),
+      {id:'go', kind:'button', name:'run', x:1896, y:60, noIn:true, col:'train'},
     ],
     // only downhill wires are drawn. the links that would have to climb back up a column
     // (tokenizer -> parameters, helpers -> gpt) are name references, the way one .py file
     // reaches another: a wire with no ink beats a wire that snakes under a cell.
-    edges:[
-      {f:'d1', t:'d2', tp:0}, {f:'d3', t:'d4', tp:0},
-      {f:'d5', t:'d6', tp:0}, {f:'d6', t:'d7', tp:0}, {f:'d7', t:'d8', tp:0},
-    ],
+    edges:[],   // side by side, so the order left to right is the reading order
     expanded:{ d1:true, d2:true, d3:true, d4:true, d5:true, d6:true, d7:true, d8:true },
   };
 }
@@ -1832,35 +2038,67 @@ function runGptDemo(){
 /* ============================================================
    palette, versions, settings
    ============================================================ */
+/* Each atom tile is a small picture of the thing you get, not a label with notes beside it. */
+const MINI = {
+  cell:'<svg width="52" height="30" viewBox="0 0 52 30">'+
+       '<path d="M11.5,7 A4.5,4.5 0 0 0 20.5,7" fill="#FFF" stroke="#17171A" stroke-width="1.3"/>'+
+       '<line x1="16" y1="11.2" x2="16" y2="13" stroke="#17171A" stroke-width="1.3"/>'+
+       '<rect x="10" y="13" width="32" height="13" rx="3" fill="#FFF" stroke="#17171A" stroke-width="1.2"/>'+
+       '<line x1="16" y1="26" x2="16" y2="28" stroke="#17171A" stroke-width="1.3"/>'+
+       '<circle cx="16" cy="29.2" r="2.6" fill="#17171A"/></svg>',
+  wire:'<svg width="52" height="30" viewBox="0 0 52 30">'+
+       '<circle cx="26" cy="3" r="2.6" fill="#17171A"/>'+
+       '<line x1="26" y1="5" x2="26" y2="12" stroke="#17171A" stroke-width="1.4"/>'+
+       '<line x1="26" y1="12" x2="26" y2="20" stroke="#17171A" stroke-width="1.4"/>'+
+       '<path d="M21.5,22 A4.5,4.5 0 0 0 30.5,22" fill="#FFF" stroke="#17171A" stroke-width="1.3"/>'+
+       '<circle cx="26" cy="22" r="2.6" fill="#17171A"/></svg>',
+  gate:'<svg width="52" height="30" viewBox="0 0 52 30">'+
+       '<path d="M11.5,5 A4.5,4.5 0 0 0 20.5,5" fill="#FFF" stroke="#17171A" stroke-width="1.3"/>'+
+       '<line x1="16" y1="9.2" x2="16" y2="12" stroke="#17171A" stroke-width="1.3"/>'+
+       '<rect x="10" y="12" width="32" height="14" rx="3" fill="#FFF" stroke="#17171A" stroke-width="1.2"/>'+
+       '<line x1="16" y1="15" x2="24" y2="21" stroke="#17171A" stroke-width="1.8" stroke-linecap="round"/>'+
+       '<circle cx="16" cy="15" r="1.9" fill="#FFF" stroke="#17171A" stroke-width="1.2"/>'+
+       '<circle cx="16" cy="23" r="1.9" fill="#FFF" stroke="#17171A" stroke-width="1.2"/>'+
+       '<line x1="16" y1="26" x2="16" y2="28" stroke="#17171A" stroke-width="1.3"/>'+
+       '<circle cx="16" cy="29.2" r="2.6" fill="#17171A"/></svg>',
+};
 const PALETTE = [
   { grp:'ATOMS', items:[
-    { label:'cell', g:'f(x) m*x+c', text:'f(x) m * x + c', atom:1 },
-    { label:'wire', g:'drag a port', atom:1, inert:1 },
-    { label:'gate', g:'x > 0', text:'gate x > 0', atom:1 },
-  ], hint:'a value is a cell that has finished computing. name = a wire with no ink. nest = cells in cells.' },
+    { label:'cell', mini:'cell', text:'', atom:1, tip:'A box with a name and one line inside it. Drag it out, then type.' },
+    { label:'wire', mini:'wire', atom:1, inert:1, tip:'Drag from the dot under one cell to the cup above another. That is a wire.' },
+    { label:'gate', mini:'gate', text:'gate x > 0', atom:1, tip:'A switch. Things only get through while its condition is true.' },
+  ], hint:'That is the whole language. Everything below is made out of these.' },
   { grp:'MOLECULES', items:[
-    { label:'button', text:'button' }, { label:'slider', text:'slider t 0.5' },
-    { label:'say',    text:'say hello, world' }, { label:'clock', text:'clock 1' },
-    { label:'watch',  text:'watch' }, { label:'light', text:'light lamp' },
-    { label:'send',   text:'send ping' }, { label:'recv', text:'recv ping' },
-  ], hint:'made of atoms. open one, nothing is hidden.' },
-  { grp:'EGG', items:[
-    { label:'code', text:'f(x) return x * 2;', egg:1 },
-    { label:'terminal', text:'terminal', egg:1 },
-  ], hint:'full power, one click. type real python.' },
+    { label:'button',  text:'button',           tip:'Click it to send one event down the wire.' },
+    { label:'slider',  text:'slider t 0.5',     tip:'A number you can drag. Sends events while you move it.' },
+    { label:'print',   text:'print',            tip:'Shows whatever arrives. Python\'s print().' },
+    { label:'say',     text:'say hello, world', tip:'Pops up a message when an event reaches it.' },
+    { label:'clock',   text:'clock 1',          tip:'Sends an event every second, on its own.' },
+    { label:'light',   text:'light lamp',       tip:'A lamp that brightens with the number arriving, 0 to 1.' },
+    { label:'loop',    text:'loop',             tip:'A for loop you can edit. Runs its body once per item.' },
+    { label:'send',    text:'send ping',        tip:'Sends to a named channel, with no wire drawn.' },
+    { label:'receive', text:'receive ping',     tip:'Catches whatever a send with the same name puts out.' },
+  ], hint:'Hover any of these to see what it does.' },
+  { grp:'CODE', items:[
+    { label:'code',     text:'f(x) return x * 2;', egg:1, tip:'A cell with room for real Python inside.' },
+    { label:'terminal', text:'terminal', egg:1,           tip:'A shell. Type an expression and press enter.' },
+  ], hint:'Same cell, just bigger. Type real Python in here.' },
 ];
 function renderPalette(){
   $('pal').innerHTML = PALETTE.map(g=>
     '<div class="grp"><div class="h">'+g.grp+'</div>'+
-    g.items.map(it=>'<div class="ptile'+(it.atom?' atom':'')+(it.egg?' egg':'')+'"'+
-      (it.inert?'':' data-ptile="'+esc(it.text)+'"')+'>'+it.label+
-      (it.g?'<span class="g">'+esc(it.g)+'</span>':'')+'</div>').join('')+
+    g.items.map(it=>
+      '<div class="ptile'+(it.atom?' atom':'')+(it.egg?' egg':'')+(it.mini?' hasmini':'')+'"'+
+      (it.inert?'':' data-ptile="'+esc(it.text)+'"')+' title="'+esc(it.tip||'')+'">'+
+      (it.mini ? '<span class="mini">'+MINI[it.mini]+'</span>' : '')+
+      '<span class="pl">'+it.label+'</span></div>').join('')+
     '<div class="hint">'+g.hint+'</div></div>').join('') +
     '<div class="grp"><div class="h">TRY</div>'+
-    '<div class="ptile" data-act="typenet">type a net</div>'+
-    '<div class="ptile" data-act="intent">describe code</div>'+
+    '<div class="ptile" data-act="typenet" title="Watch a neural network get typed out, one line at a time.">type a net</div>'+
+    '<div class="ptile" data-act="intent" title="Say what you want in English and get working code.">describe code</div>'+
     '</div>'+
-    '<div class="foot">click the paper and type:<br><code>fan 42</code><br><code>h(x) relu(m * x + c)</code><br><code>gate x &gt; 0</code><br><br>3 atoms, 2 rules.</div>';
+    '<div class="foot">Click anywhere on the paper and type:<br>'+
+    '<code>fan 42</code> a number<br><code>add a b</code> a function<br><code>gate x &gt; 0</code> a switch</div>';
 }
 function renderVmenu(){
   const snaps = S.versions.filter(v=>v.kind==='snap');
@@ -1909,10 +2147,15 @@ function renderDrawer(){
       '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">vertical is a ladder rung turned ninety degrees: one conductor straight down through the blade, with the condition beside it.</div></div>'+
     '<div class="sect"><div class="sh">WIRES</div>'+opts('wireStyle',['subway','curved','straight','stepped'])+
       '<div class="srow"><label>weight on wire</label><input type="checkbox" '+(st.wireWeight?'checked':'')+' data-scheck="wireWeight"></div></div>'+
-    '<div class="sect"><div class="sh">INHIBITION GLYPH</div>'+opts('negStyle',['barbulb','bar','bulb','nc'])+
-      '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">bar = SBGN and gene networks. bulb = the logic inversion circle. nc = a ladder normally-closed contact. click any wire to flip it.</div></div>'+
-    '<div class="sect"><div class="sh">EVENTS ON THE WIRE</div>'+opts('bang',['dot','pulse','dash','off'])+
+    '<div class="sect"><div class="sh">INHIBITION GLYPH</div>'+opts('negStyle',['seesaw','barbulb','bar','bulb','nc'])+
+      '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">seesaw is a mechanical inverter: what arrives pushes one end down and the far end lifts, with a spring saying it rests closed. bar is the biology convention. bulb is the logic inversion circle. nc is a ladder normally-closed contact. select a wire and press i to flip it.</div></div>'+
+    '<div class="sect"><div class="sh">EVENTS ON THE WIRE</div>'+opts('bang',['small','dot','pulse','dashed','off'])+
       '<div class="srow"><label>live wire glow</label><input type="checkbox" '+(st.liveGlow?'checked':'')+' data-scheck="liveGlow"></div></div>'+
+    '<div class="sect"><div class="sh">PYTHON VIEW</div>'+opts('pyModel',['defs','files'])+
+      '<div style="height:6px"></div><div class="sh" style="margin:0 0 6px">LAYOUT</div>'+opts('pyLayout',['rows','columns'])+
+      '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">defs: the canvas is one file, a cell with arguments becomes a def, and every name is visible to every other cell. files: each column becomes its own .py.</div></div>'+
+    '<div class="sect"><div class="sh">LIVE VALUE</div>'+opts('valuePos',['face','under'])+
+      '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">under puts the answer below the box, so a cell never changes width as its number changes.</div></div>'+
     '<div class="sect"><div class="sh">PYTHON</div>'+opts('pyEngine',['mini','real'])+
       '<div style="font-size:10.5px;color:var(--mid);margin-top:7px;line-height:1.6">mini runs offline from a double-clicked file. real downloads CPython (pyodide) once, then runs it in the page.</div></div>'+
     '<div class="sect"><div class="sh">GRID</div>'+
@@ -1939,10 +2182,19 @@ const paper = $('paper'), wrap = $('canvasWrap');
 const paperXY = e => { const r = paper.getBoundingClientRect(), z = S.zoom || 1;
   return { x:(e.clientX-r.left)/z, y:(e.clientY-r.top)/z }; };
 function setZoom(z){
-  S.zoom = clamp(z, 0.3, 1.6);
+  S.zoom = clamp(z, 0.25, 1.6);
   paper.style.transform = S.zoom === 1 ? '' : 'scale('+S.zoom+')';
   paper.style.transformOrigin = '0 0';
 }
+/* use the whole width before shrinking the text any further than it has to be */
+function fitToWidth(){
+  if (!S.nodes.length) return;
+  let right = 0, bottom = 0;
+  S.nodes.forEach(n=>{ const d = dims(n); right = Math.max(right, n.x + d.w); bottom = Math.max(bottom, n.y + d.h); });
+  const availW = wrap.clientWidth - 30, availH = wrap.clientHeight - 24;
+  setZoom(Math.min(availW / (right + 24), availH / (bottom + 40), 1));
+}
+window.addEventListener('resize', ()=>{ if (S.fit) fitToWidth(); });
 
 function selectNode(id){ S.sel = id ? {kind:'node', id} : null; refreshSel(); }
 function selectEdge(key){ S.sel = key ? {kind:'edge', key} : null; refreshSel(); renderWires(); }
@@ -2000,16 +2252,24 @@ document.addEventListener('mousedown', e=>{
   const pa = t.closest('[data-act]');
   if (pa){ if (pa.dataset.act === 'typenet') typeNet(); else askIntent(); return; }
   const pt = t.closest('[data-ptile]');
-  if (pt){ e.preventDefault(); S.pdrag = { text:pt.dataset.ptile, label:pt.textContent, cx:e.clientX, cy:e.clientY, moved:false }; return; }
+  if (pt){ e.preventDefault(); S.pdrag = { text:pt.dataset.ptile, label:pt.querySelector('.pl') ? pt.querySelector('.pl').textContent : pt.textContent, cx:e.clientX, cy:e.clientY, moved:false }; return; }
+
+  /* comments: drag to move, grip to resize, double-click to type in */
+  const ng = t.closest('[data-ngrip]');
+  if (ng){ e.preventDefault(); const i = +ng.dataset.ngrip;
+    S.ndrag = { i, mode:'size', sx:paperXY(e).x, sw:S.notes[i].w || 230 }; return; }
+  const nt = t.closest('[data-note]');
+  if (nt && !nt.classList.contains('editing')){
+    e.preventDefault(); const i = +nt.dataset.note, m = paperXY(e);
+    S.ndrag = { i, mode:'move', dx:m.x - S.notes[i].x, dy:m.y - S.notes[i].y, moved:false };
+    return;
+  }
 
   if (S.morph > 0.4) return;   // in python view the canvas is read-only
 
   /* wire hit: select, delete, or flip to inhibition */
   const ex = t.closest('[data-edgex]');
-  if (ex){ const key = ex.dataset.edgex;
-    if (t.closest('[data-edgeinv]')){ const ed = S.edges.find(x=>edgeKey(x)===key); if (ed){ ed.inv = !ed.inv; render(); } }
-    else deleteEdgeByKey(key);
-    return; }
+  if (ex){ deleteEdgeByKey(ex.dataset.edgex); return; }
   const hitp = t.closest('[data-hit]');
   if (hitp){ e.preventDefault(); selectEdge(hitp.dataset.hit); return; }
 
@@ -2025,9 +2285,26 @@ document.addEventListener('mousedown', e=>{
           S.pending = { f:old.f, fp:0, x1:src.outs[0].x, y1:src.outs[0].y, mx:m.x, my:m.y }; render(); } } }
     renderWires(); return;
   }
+  if (S.editing && !t.closest('[data-sigedit]')) closeSig(true);
   const chev = t.closest('[data-chev]');
   if (chev){ const id = chev.dataset.chev; S.expanded[id] = !S.expanded[id]; render(); return; }
   const del = t.closest('[data-del]'); if (del){ deleteNode(del.dataset.del); return; }
+  const eb = t.closest('[data-editbadge]'); if (eb){ e.preventDefault(); openSig(eb.dataset.editbadge, true); return; }
+  const aa = t.closest('[data-addarg]');
+  if (aa){
+    e.preventDefault();
+    const n = nodeById(aa.dataset.addarg); if (!n) return;
+    n.args = argsOf(n).slice();
+    const used = new Set(n.args);
+    let name = 'abcdefghij'.split('').find(c=>!used.has(c)) || ('a'+n.args.length);
+    n.args.push(name);
+    if (n.mode === 'expr' && !new RegExp('\\b'+name+'\\b').test(n.body)) n.body = n.body + ' + ' + name;
+    render();
+    const f = document.querySelector('[data-arg="'+n.id+':'+(n.args.length-1)+'"]');
+    if (f){ f.focus(); const r = document.createRange(); r.selectNodeContents(f);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    return;
+  }
   const rz = t.closest('[data-resz]');
   if (rz){ e.preventDefault(); e.stopPropagation(); const n = nodeById(rz.dataset.resz); S.resize = {id:n.id, sw:dims(n).w, sx:paperXY(e).x}; return; }
   const ck = t.closest('[data-clock]'); if (ck){ const n = nodeById(ck.dataset.clock); n.on = !n.on; render(); return; }
@@ -2051,13 +2328,18 @@ document.addEventListener('mousedown', e=>{
     blk.classList.add('dragging');
     return;
   }
-  if (t === paper || t.id === 'grid' || t.id === 'guides' || t.closest('#notes')){
-    e.preventDefault(); selectNode(null);
+  if (t === paper || t.id === 'grid' || t.id === 'guides' || t.id === 'notes' || t.id === 'overlay' || t.id === 'blocks'){
+    e.preventDefault();
+    // a click on empty paper always clears the selection first
+    if (S.sel){ S.sel = null; refreshSel(); renderWires(); return; }
     const m = paperXY(e); S.ghost = { x:snap(m.x), y:snap(m.y) }; renderGhost();
   }
 });
 
 /* --- snap two cells together: an axon lands in a synapse --- */
+/* if the axon dot touches the socket at all, that is a connection. the radius is the sum of
+   the two glyph radii plus a little slack, which is far more forgiving than a fixed pixel box. */
+const SNAP_R = SOCK_R + AXON_R + 14;
 function findSnap(n){
   if (!S.settings.snapWire) return null;
   const me = portPos(n);
@@ -2067,11 +2349,11 @@ function findSnap(n){
     const op = portPos(o);
     me.outs.forEach(mo=>op.ins.forEach((oi,i)=>{
       const d = Math.hypot(mo.x-oi.x, mo.y-oi.y);
-      if (d < 26 && (!best || d < best.d)) best = { d, f:n.id, t:o.id, tp:i, at:oi, mine:mo };
+      if (d < SNAP_R && (!best || d < best.d)) best = { d, f:n.id, t:o.id, tp:i, at:oi, mine:mo };
     }));
     me.ins.forEach((mi,i)=>op.outs.forEach(oo=>{
       const d = Math.hypot(mi.x-oo.x, mi.y-oo.y);
-      if (d < 26 && (!best || d < best.d)) best = { d, f:o.id, t:n.id, tp:i, at:mi, mine:mi };
+      if (d < SNAP_R && (!best || d < best.d)) best = { d, f:o.id, t:n.id, tp:i, at:mi, mine:mi };
     }));
   });
   return best;
@@ -2095,6 +2377,16 @@ document.addEventListener('mousemove', e=>{
     n.wOver = Math.max(32, S.resize.sw + paperXY(e).x - S.resize.sx);
     const el = document.querySelector('[data-blk="'+n.id+'"]'); if (el) el.style.width = dims(n).w+'px';
     renderWires();
+  } else if (S.ndrag){
+    const m = paperXY(e), t2 = S.notes[S.ndrag.i], el = document.querySelector('[data-note="'+S.ndrag.i+'"]');
+    if (S.ndrag.mode === 'move'){
+      S.ndrag.moved = true;
+      t2.x = Math.max(0, snap(m.x - S.ndrag.dx)); t2.y = Math.max(0, snap(m.y - S.ndrag.dy));
+      if (el){ el.style.left = t2.x+'px'; el.style.top = t2.y+'px'; }
+    } else {
+      t2.w = Math.max(90, Math.round(S.ndrag.sw + m.x - S.ndrag.sx));
+      if (el) el.style.width = t2.w+'px';
+    }
   } else if (S.pending){ const m = paperXY(e); S.pending.mx = m.x; S.pending.my = m.y; renderWires(); }
   else if (S.pdrag){ S.pdrag.cx = e.clientX; S.pdrag.cy = e.clientY; S.pdrag.moved = true; renderPdrag(); }
   else if (S.wdrag){
@@ -2125,6 +2417,7 @@ document.addEventListener('mouseup', e=>{
     render();
   }
   if (S.resize){ S.resize = null; render(); }
+  if (S.ndrag){ S.ndrag = null; }
   if (S.wdrag){ S.wdrag = null; render(); }
   if (S.pending){
     const m = paperXY(e); let hit = null;
@@ -2187,16 +2480,34 @@ document.addEventListener('mouseover', e=>{
 });
 document.addEventListener('mouseleave', ()=>setBrush(null));
 
-/* --- drag a number vertically to scrub it (the knob, without a knob) --- */
+/* --- double-click any cell: its first line opens as the text you typed --- */
+function openSig(id, selectAll){
+  S.editing = id; render();
+  const inp = document.querySelector('[data-sigedit="'+id+'"]');
+  if (!inp) return;
+  inp.focus();
+  if (selectAll) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
+}
+function closeSig(commit){
+  const id = S.editing; if (!id) return;
+  const inp = document.querySelector('[data-sigedit="'+id+'"]');
+  const n = nodeById(id);
+  if (commit && inp && n) applySig(n, inp.value);
+  S.editing = null; render();
+}
 document.addEventListener('dblclick', e=>{
-  const nm = e.target.closest && e.target.closest('.nm');
-  if (nm){
-    const blk = nm.closest('[data-blk]'); const n = nodeById(blk.dataset.blk);
-    nm.contentEditable = 'true'; nm.focus();
-    document.getSelection().selectAllChildren(nm);
-    nm.addEventListener('blur', ()=>{ n.name = nm.textContent.trim() || n.name; nm.contentEditable = 'false'; render(); }, {once:true});
-    nm.addEventListener('keydown', ev=>{ if (ev.key === 'Enter'){ ev.preventDefault(); nm.blur(); } });
+  const t = e.target;
+  if (t.closest('textarea,.termbox,input[type=range]')) return;
+  const nt = t.closest('[data-note]');
+  if (nt){
+    e.preventDefault(); const i = +nt.dataset.note;
+    nt.classList.add('editing'); nt.contentEditable = 'true'; nt.focus();
+    const g = nt.querySelector('.ngrip'); if (g) g.remove();
+    nt.addEventListener('blur', ()=>{ S.notes[i].text = nt.innerText.replace(/\n$/,''); render(); }, {once:true});
+    return;
   }
+  const blk = t.closest && t.closest('[data-blk]');
+  if (blk){ e.preventDefault(); openSig(blk.dataset.blk, !t.closest('.argf')); }
 });
 
 /* --- inline editing --- */
@@ -2204,6 +2515,7 @@ document.addEventListener('input', e=>{
   const t = e.target;
   if (t.dataset.slider){
     const n = nodeById(t.dataset.slider); n.body = t.value; renderLive();
+    streamFrom(n.id);            // a slider being dragged is a stream of events, so it streams bits
     const f = document.querySelector('[data-edit="'+n.id+'"]'); if (f && document.activeElement !== f) f.textContent = String(n.body);
   }
   else if (t.dataset.code){
@@ -2214,8 +2526,8 @@ document.addEventListener('input', e=>{
   else if (t.dataset.edit){ const n = nodeById(t.dataset.edit);
     n.body = t.textContent; renderLive();
     const b = document.querySelector('[data-blk="'+n.id+'"]'); if (b) b.style.width = dims(n).w+'px'; }
-  else if (t.dataset.arg){ const [id,i] = t.dataset.arg.split(':'); const n = nodeById(id);
-    n.args[+i] = sanitize(t.textContent.trim() || ('a'+(+i+1))); renderLive(); }
+  // an argument rename lands on blur, not on every keystroke, so the field cannot rewidth mid-typing
+  else if (t.dataset.arg){ /* deferred to blur */ }
   else if (t.dataset.srange){ S.settings[t.dataset.srange] = +t.value;
     const sv = t.parentElement.querySelector('.sv'); if (sv) sv.textContent = t.value; render(); $('drawer').classList.add('open'); }
 });
@@ -2226,10 +2538,29 @@ document.addEventListener('change', e=>{
 });
 document.addEventListener('blur', e=>{
   const t = e.target;
-  if (t.dataset && (t.dataset.edit || t.dataset.arg)) render();
+  if (t.dataset && t.dataset.arg){
+    const [id,i] = t.dataset.arg.split(':'); const n = nodeById(id);
+    if (n){
+      const was = n.args[+i];
+      const now = sanitize(t.textContent.trim() || was || ('a'+(+i+1)));
+      if (now !== was){
+        n.args[+i] = now;
+        // renaming an argument renames it in the body too, so the cell stays consistent
+        if (n.body) n.body = String(n.body).replace(new RegExp('\\b'+was.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','g'), now);
+      }
+    }
+    render(); return;
+  }
+  if (t.dataset && t.dataset.edit) render();
 }, true);
 document.addEventListener('keydown', e=>{
   const t = e.target;
+  if (t.dataset && t.dataset.sigedit){
+    if (e.key === 'Enter'){ e.preventDefault(); closeSig(true); }
+    if (e.key === 'Escape'){ e.preventDefault(); closeSig(false); }
+    if (e.key === 'Tab'){ e.preventDefault(); closeSig(true); }
+    return;
+  }
   if (t.dataset && (t.dataset.edit || t.dataset.arg) && e.key === 'Enter'){ e.preventDefault(); t.blur(); return; }
   if (t.dataset && t.dataset.term && e.key === 'Enter'){
     const n = nodeById(t.dataset.term), v = t.value.trim();
@@ -2272,8 +2603,16 @@ function renderGhost(){
   const el = document.createElement('div');
   el.className = 'ghostin';
   el.style.left = S.ghost.x+'px'; el.style.top = S.ghost.y+'px';
-  el.innerHTML = '<span class="ring"></span><input class="gi" spellcheck="false">'+
-    '<div class="gh">enter makes a cell &middot; fan 42 &middot; h(x) relu(m * x + c) &middot; gate x &gt; 0</div>';
+  // an empty cell, with its socket and its axon showing, so it is obvious it can do more
+  el.innerHTML =
+    '<svg class="gport" width="18" height="19" viewBox="0 0 18 19" style="position:absolute;left:3px;top:-19px;">'+
+      '<path d="M2.5,6 A6.5,6.5 0 0 0 15.5,6" fill="var(--card)" stroke="var(--faint)" stroke-width="1.5"/>'+
+      '<line x1="9" y1="12.1" x2="9" y2="19" stroke="var(--faint)" stroke-width="1.5"/></svg>'+
+    '<input class="gi" spellcheck="false">'+
+    '<svg class="gport" width="18" height="18" viewBox="0 0 18 18" style="position:absolute;left:3px;top:100%;">'+
+      '<line x1="9" y1="0" x2="9" y2="13" stroke="var(--faint)" stroke-width="1.5"/>'+
+      '<circle cx="9" cy="13" r="3.9" fill="var(--faint)"/></svg>'+
+    '<div class="gh">type a name, then its arguments &middot; fan 42 &middot; add a b &middot; gate x &gt; 0</div>';
   ov.appendChild(el);
   const inp = el.querySelector('input');
   const fit = () => { inp.style.width = Math.max(52, tw(inp.value || '', 12.5) + 16) + 'px'; };
@@ -2281,7 +2620,7 @@ function renderGhost(){
   inp.addEventListener('input', fit);
   inp.addEventListener('keydown', ev=>{
     if (ev.key === 'Enter' && inp.value.trim()){
-      const g = S.ghost, v = inp.value; S.ghost = null; renderGhost();
+      const g = S.ghost, v = inp.value.trim(); S.ghost = null; renderGhost();
       const gen = codeFromIntent(v);
       if (gen && !/^\w+\s*[\d(]/.test(v)){
         const id = uid();
@@ -2289,7 +2628,15 @@ function renderGhost(){
           body:gen, args:/\bx\b/.test(gen) ? ['x'] : [], x:snap(g.x), y:snap(g.y), note:v });
         S.expanded[id] = true; render();
         toastAt(g.x, g.y-30, 'wrote it');
-      } else spawnFromText(v, g.x, g.y);
+        return;
+      }
+      const id = spawnFromText(v, g.x, g.y);
+      // a bare signature means you meant a function: enter drops you straight into its body
+      const n = id && nodeById(id);
+      if (n && n.kind === 'cell' && /^[A-Za-z_]\w*(\s+[A-Za-z_]\w*)+$/.test(v)){
+        n.mode = 'code'; n.body = ''; S.expanded[id] = true; render();
+        const ta = document.querySelector('[data-code="'+id+'"]'); if (ta) ta.focus();
+      }
     }
     if (ev.key === 'Escape'){ S.ghost = null; renderGhost(); }
   });
