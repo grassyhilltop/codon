@@ -2862,10 +2862,12 @@ renderLive = function(){ _renderLive0(); embedSync(); };
 loadScene('play');
 setMorph(0, true);
 applyQuery();
-if (new URLSearchParams(location.search).get('embed') && window.parent !== window){
+if (new URLSearchParams(location.search).get('embed')){
   document.body.classList.add('embed');
-  _embedHost = window.parent;
-  setTimeout(()=>embedPost({ codon:'ready', names:Object.keys(embedValues()) }), 30);
+  if (window.parent !== window){
+    _embedHost = window.parent;
+    setTimeout(()=>embedPost({ codon:'ready', names:Object.keys(embedValues()) }), 30);
+  }
 }
 
 </script>

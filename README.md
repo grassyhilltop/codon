@@ -11,6 +11,31 @@ opposite argument: the picture and the program are the *same object*, and you sh
 watch one become the other. Drag the slider at the top of the page and the drawing tightens,
 column by column, into the plain Python it always was.
 
+It is a working programming canvas — cells, wires, a conditional, real Python inside any cell —
+but it is aimed squarely at one job: **prototyping small programs, and especially small neural
+networks, fast enough to see what they are doing.** The whole design is bent toward the moment
+where someone stops treating a model as a black box. And because the drawing is only ever a
+projection of code, what you learn here is not a dialect you have to unlearn later: the slider
+hands you the Python, and that is the thing that transfers.
+
+It may also be a decent on-ramp to **mechanistic interpretability**. If you want to reason about
+what is happening inside a model, you first need working intuitions about the pieces — a weight,
+an activation, a sign, a path through a graph — and you need them in a form that maps onto real
+systems rather than onto a toy. Drawing those pieces, watching values ride the wires, and then
+reading the same thing as code is a cheap way to get there.
+
+### Why it exists
+
+This came out of trying to teach how AI actually works to people who are not computer science
+majors: designers, biologists, clinicians, undergraduates who have written a little Python and
+stopped. The usual on-ramps ask them to accept a stack of abstractions on faith, which is exactly
+the habit you do not want in anyone who will later have to judge whether a system is safe.
+
+The bet is simple. **To build AI that is useful and safe, you have to understand how its building
+blocks work** — the LEGO bricks of the thing, not the marketing description of it. A neural
+network is a small number of very plain parts, repeated. codon tries to make those parts, and the
+fact that they are plain, hard to miss.
+
 ![the isomorphism slider](docs/media/morph.gif)
 
 That is a two-layer neural network on the left and this on the right, with nothing added or
