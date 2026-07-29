@@ -42,15 +42,22 @@ that is what a column always was.
 
 ### The three atoms
 
-**1. CELL.** A named box that reads exactly like a function definition: the name first, then its
-arguments as small text fields on the same line, each with its own socket directly above it, and
-the body folded out underneath. That body can be a literal (`42`), an expression
-(`relu(m * x + c)`), or a page of real Python.
+**1. CELL.** A named box with one line inside it. In its simplest form that is all it is:
 
 ```
-h1  [x] [m1] [c1]              <- the first line is the def line
-relu(m1 * x + c1)              <- the second line is the maths, folded out
+fan  42
 ```
+
+Give it arguments and the first line becomes a def line: the name, then its arguments as small
+text fields on that same line, each with its own socket directly above it, and the body folded
+out underneath, with the answer on the line that produces it.
+
+```
+h1  [x] [m1] [c1]
+return relu(m1 * x + c1)          1.2
+```
+
+The body can be a literal, an expression, or a page of real Python.
 
 **2. WIRE.** A path from one cell's output to one of another cell's argument boxes. A wire is
 not a suggestion of dataflow; it is literally the substitution of that argument by the source
@@ -149,6 +156,38 @@ every line of code, every wire carrying it) lights up at once.
 
 ---
 
+## What a name means, exactly
+
+Every visual language eventually has to answer "is this `y` the same as that `y`", and most of
+them dodge it. codon's answer:
+
+- **A cell with arguments is a `def`.** Its arguments are local to it. Nothing inside it leaks.
+- **A cell without arguments is a binding at the top level of one file**, and *that* name is what
+  every other cell on the canvas can see. There is only ever one file.
+- **Columns arrange the page. They do not scope anything.** `y` in one column and `y` in another
+  are the same `y`, for the same reason two paragraphs of one document are the same document.
+- **A wire is the call.** Wiring `dose` into `h1`'s `x` argument is exactly
+  `make_h1(dose, m1, c1)`, and the value it returns is bound to `h1`.
+
+So the tiny net's python view reads:
+
+```python
+def make_h1(x, m1, c1):
+    return relu(m1 * x + c1)
+
+h1 = make_h1(dose, m1, c1)
+```
+
+The recipe is `make_h1`; the thing it made is `h1`. Downstream cells refer to `h1`, never to the
+function, which is why nothing shadows anything.
+
+Hover any name in the python view and every occurrence lights up, in every column, so "is this
+the same variable" is a question you answer by looking rather than by reasoning. If you would
+rather see each column as its own `.py` with its own namespace, that is
+**settings → python view → files**.
+
+---
+
 ## Does it hold at scale?
 
 Here is Karpathy's microGPT, whole, in one screen. Eight cells, five columns, about 250 lines of
@@ -192,6 +231,11 @@ The full research write-up, with the ten hard-won lessons that shaped the intera
 pure visual dataflow dies, layout is semantics), is in
 **[docs/research-report.md](docs/research-report.md)**.
 
+How it actually got built, including the parts that were wrong and had to be found, is in the
+**[design journal](docs/JOURNAL.md)** — the four-atom version, the conditional drawn lying down,
+the arguments that appeared twice, and the one invisible SVG that swallowed every click on the
+canvas for a day.
+
 The visual grammar owes its discipline to a second survey, of how other fields draw dynamic
 systems: SBGN's typed influence arrows, ladder logic's live-highlighted rungs, ISA-101's rule
 that colour is reserved entirely for abnormal conditions, and Beck's decision to sacrifice one
@@ -216,9 +260,11 @@ button                            a source you fire by hand
 |---|---|
 | drag a port | draw a wire |
 | drag one cell onto another | the axon plugs into the socket and connects |
-| click a wire | select it, then delete it or flip it to inhibit |
-| double-click a name | rename it |
+| click a wire | select it; `×` deletes it, `i` flips it to inhibit |
+| double-click a cell | its first line opens as the text you typed; edit and press enter |
+| hover a cell, click `+` | append an argument |
 | click any value | edit it in place |
+| double-click a comment | type in it; drag it to move, corner to resize |
 | `1` `2` `3` | jump the isomorphism slider |
 | `-` `=` `0` | zoom the canvas |
 | shift-drag / option-drag | ignore the grid / duplicate |

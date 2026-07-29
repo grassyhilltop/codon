@@ -1983,25 +1983,56 @@ for sample_idx in range(20):
     print(f"sample {sample_idx+1:2d}: {''.join(sample)}")`,
 };
 function sceneGpt(){
-  const cell = (id,name,src,x,y,maxL,col) => C(id,name,'code',src,x,y,{args:[], maxLines:maxL, wide:318, col, noEval:true});
+  // each block is as wide as its own longest line, so nothing is clipped or scrolled sideways
+  const widthOf = src => Math.min(470, Math.max(210,
+    Math.ceil(Math.max(...String(src).split('\n').map(l=>tw(l, 11)))) + 26));
+  const BLOCKS = [
+    ['d1','dataset',   GPT_SRC.dataset],   ['d2','tokenizer',  GPT_SRC.tokenizer],
+    ['d3','Value',     GPT_SRC.value],     ['d4','helpers',    GPT_SRC.helpers],
+    ['d5','parameters',GPT_SRC.params],    ['d6','gpt',        GPT_SRC.gpt],
+    ['d7','train',     GPT_SRC.train],     ['d8','sample',     GPT_SRC.sample],
+  ];
+  /* Blocks vary a lot in height, so shelves waste space next to the tall one. Stack them into
+     columns instead, always adding to the shortest column, and try every column count to see
+     which one lets the fit-to-window zoom be biggest. That is what makes the text readable. */
+  const sized = BLOCKS.map(([id,name,src])=>({
+    id, name, src, w: widthOf(src), h: String(src).split('\n').length*17.8 + 58 }));
+  const availW = (wrap ? wrap.clientWidth : 1500) - 40;
+  const availH = (wrap ? wrap.clientHeight : 850) - 150;
+  const pack = k => {
+    const cols = Array.from({length:k}, ()=>({ items:[], h:0, w:0 }));
+    sized.forEach(s=>{
+      const c = cols.reduce((a,b)=> b.h < a.h ? b : a);
+      c.items.push(s); c.h += s.h + 24; c.w = Math.max(c.w, s.w);
+    });
+    const W = cols.reduce((a,c)=>a + c.w + 16, 0), H = Math.max(...cols.map(c=>c.h));
+    return { cols, W, H, z: Math.min(availW/W, availH/H, 1) };
+  };
+  let best = null;
+  for (let k = 1; k <= sized.length; k++){ const p = pack(k); if (!best || p.z > best.z) best = p; }
+  const cells = []; let gx = 24;
+  best.cols.forEach(c=>{
+    let gy = 132;
+    c.items.forEach(s=>{
+      cells.push(C(s.id, s.name, 'code', s.src, gx, gy,
+        { args:[], maxLines:99, wide:s.w, col:s.name.toLowerCase(), noEval:true }));
+      gy += s.h + 24;
+    });
+    gx += c.w + 16;
+  });
+  cells.sort((a,b)=> BLOCKS.findIndex(x=>x[0]===a.id) - BLOCKS.findIndex(x=>x[0]===b.id));
+  const runX = Math.max(...cells.map(c=>c.x));      // clear of every block, in the free strip on top
   return {
     fit: true,                       // scale so the whole program fills the width on any screen
-    cols:['dataset','tokenizer','value','helpers','parameters','gpt','train','sample'],
+    cols:BLOCKS.map(b=>b[1].toLowerCase()),
     notes:[
       {x:26, y:24, w:1100, text:'Karpathy\'s microGPT, the whole thing, on one screen: eight blocks, about 250 lines, nothing hidden or scrolled. Press run and the block that is executing lights up, with a bar walking the line it is on. Drag the slider at the top right and the same program becomes plain Python.'},
     ],
     nodes:[
-      // one column per block, every block open to its full length. side by side rather than
-      // stacked, because the limit on how big the text can be is the tallest column.
-      cell('d1','dataset',   GPT_SRC.dataset,    24, 132, 99, 'dataset'),
-      cell('d2','tokenizer', GPT_SRC.tokenizer, 336, 132, 99, 'tokenizer'),
-      cell('d3','Value',     GPT_SRC.value,     648, 132, 99, 'value'),
-      cell('d4','helpers',   GPT_SRC.helpers,   960, 132, 99, 'helpers'),
-      cell('d5','parameters',GPT_SRC.params,   1272, 132, 99, 'parameters'),
-      cell('d6','gpt',       GPT_SRC.gpt,      1584, 132, 99, 'gpt'),
-      cell('d7','train',     GPT_SRC.train,    1896, 132, 99, 'train'),
-      cell('d8','sample',    GPT_SRC.sample,   2208, 132, 99, 'sample'),
-      {id:'go', kind:'button', name:'run', x:1896, y:60, noIn:true, col:'train'},
+      // one column per block, side by side rather than stacked, because the limit on how big
+      // the text can be is the tallest column
+      ...cells,
+      {id:'go', kind:'button', name:'run', x:runX, y:82, noIn:true, col:'train'},
     ],
     // only downhill wires are drawn. the links that would have to climb back up a column
     // (tokenizer -> parameters, helpers -> gpt) are name references, the way one .py file
