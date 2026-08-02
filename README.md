@@ -139,13 +139,14 @@ idea, and none of them is colour.
 codon puts the minus sign **on the wire**, as a glyph, selectable in settings between all four
 traditions. The consequence is the good part: the cell's own line never has to say `not`.
 
-![a gene network](docs/media/gene.png)
-
 ```python
-IPTG = True
-lacI = not IPTG      # the "not" is the bar-head on the wire, not text in the cell
-lacZ = not lacI
+power = True
+fault = not power     # the "not" is the bar-head on the wire, not text in the cell
+alarm = not fault
 ```
+
+The cell says only what it reads; the wire says what happens on the way. Two inverting wires in
+series read as a double negative on the page, exactly as they do in the code.
 
 That frees colour to carry exactly one meaning, everywhere in the language: **this is live right
 now.** Which brings us to:
@@ -184,32 +185,35 @@ every line of code, every wire carrying it) lights up at once.
 ## What a name means, exactly
 
 Every visual language eventually has to answer "is this `y` the same as that `y`", and most of
-them dodge it. codon's answer:
+them dodge it. codon's answer is the one a spreadsheet gives:
 
-- **A cell with arguments is a `def`.** Its arguments are local to it. Nothing inside it leaks.
-- **A cell without arguments is a binding at the top level of one file**, and *that* name is what
-  every other cell on the canvas can see. There is only ever one file.
+- **One page is one namespace.** Every cell's name is a global, visible to every other cell.
+- **A wire into an argument slot means "put that name here".** It is substitution, not a call.
 - **Columns arrange the page. They do not scope anything.** `y` in one column and `y` in another
   are the same `y`, for the same reason two paragraphs of one document are the same document.
-- **A wire is the call.** Wiring `dose` into `h1`'s `x` argument is exactly
-  `make_h1(dose, m1, c1)`, and the value it returns is bound to `h1`.
 
-So the tiny net's python view reads:
+So a neuron whose body reads `relu(m * x + c)`, with `m1`, `dose` and `c1` wired into its three
+sockets, is exactly this and nothing more:
 
 ```python
-def make_h1(x, m1, c1):
-    return relu(m1 * x + c1)
-
-h1 = make_h1(dose, m1, c1)
+dose = 0.5
+m1 = 2.6
+c1 = -0.1
+bend1 = relu(m1 * dose + c1)
 ```
 
-The recipe is `make_h1`; the thing it made is `h1`. Downstream cells refer to `h1`, never to the
-function, which is why nothing shadows anything.
+There is no `make_bend1`, no hidden scope, and nothing a first program has to hold in its head
+that is not already on the canvas. The parameters hang off the neuron in the picture and sit
+above it in the code, and the two read the same way.
+
+This is a deliberate ceiling, not an oversight. Globals stop scaling somewhere around a few dozen
+cells — but the whole point of a first neural network is that it is smaller than that, and the
+cost of teaching scope before arithmetic is that arithmetic never arrives. For anyone who wants
+real functions, **settings → python view → defs** turns every argument-taking cell into a `def`
+and wires the call for you.
 
 Hover any name in the python view and every occurrence lights up, in every column, so "is this
-the same variable" is a question you answer by looking rather than by reasoning. If you would
-rather see each column as its own `.py` with its own namespace, that is
-**settings → python view → files**.
+the same variable" is a question you answer by looking rather than by reasoning.
 
 ---
 
@@ -304,7 +308,7 @@ fetches CPython through Pyodide once, then runs the same cells for real.
 
 **Deep links.** Any view is a URL:
 [`?scene=net&morph=1`](https://grassyhilltop.github.io/codon/?scene=net&morph=1) ·
-[`?scene=gene&neg=nc`](https://grassyhilltop.github.io/codon/?scene=gene&neg=nc) ·
+[`?scene=build`](https://grassyhilltop.github.io/codon/?scene=build) ·
 [`?scene=gpt&zoom=0.55`](https://grassyhilltop.github.io/codon/?scene=gpt&zoom=0.55)
 
 ---
